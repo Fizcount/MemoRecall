@@ -1,0 +1,13 @@
+<svg width="48" height="48" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Outer Brain Circle -->
+  <circle cx="60" cy="60" r="40" stroke="#4F46E5" stroke-width="8"/>
+  
+  <!-- AI Orbit -->
+  <ellipse cx="60" cy="60" rx="55" ry="22" 
+           stroke="#4F46E5" 
+           stroke-width="6" 
+           opacity="0.5"/>
+  
+  <!-- Node -->
+  <circle cx="78" cy="60" r="8" fill="#4F46E5"/>
+</svg>

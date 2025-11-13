@@ -1,0 +1,35 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Flashcard 3D Effects */
+.perspective {
+  perspective: 1000px;
+}
+
+.transform-style-preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+.ai-highlight {
+  animation: glow 0.8s ease-out;
+}
+
+@keyframes glow {
+  from {
+    box-shadow: 0 0 12px rgba(99, 102, 241, 0.7);
+    transform: scale(1.02);
+  }
+  to {
+    box-shadow: 0 0 0 transparent;
+    transform: scale(1);
+  }
+}
