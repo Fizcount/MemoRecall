@@ -29,17 +29,17 @@ export default function UnderstandingTestModal({
       setLoading(true);
       const API_KEY = import.meta.env.VITE_GEMINI_KEY;
 
-      // ⭐ PROMPT DINAMIS — AI menyesuaikan bahasa user
+      // PROMPT AI — mengikuti bahasa user
       const prompt = `
 Evaluasi penjelasan pengguna tentang materi berikut.
 Nilai pemahaman dalam rentang 0–100%.
 
-Ikuti bahasa yang digunakan oleh pengguna dalam penjelasannya.
-- Jika pengguna menggunakan bahasa Indonesia, jawab dalam bahasa Indonesia.
-- Jika pengguna menggunakan bahasa Inggris, jawab dalam bahasa Inggris.
+Ikuti bahasa yang digunakan oleh pengguna:
+- Jika user pakai bahasa Indonesia → jawab Indonesia.
+- Jika user pakai bahasa Inggris → jawab Inggris.
 - Jangan mencampur bahasa.
 
-Format output dalam JSON:
+Format JSON:
 {
   "score": number,
   "strengths": "string",
@@ -54,7 +54,7 @@ Penjelasan pengguna:
 ${answer}
 `;
 
-      // 🌐 Panggil Gemini 2.0 Flash
+      // Panggil Gemini
       const resp = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${API_KEY}`,
         {
@@ -71,7 +71,7 @@ ${answer}
 
       let parsed = null;
 
-      // Tangkap JSON otomatis
+      // Tangkap JSON
       try {
         parsed = JSON.parse(raw);
       } catch {
@@ -80,16 +80,16 @@ ${answer}
       }
 
       if (!parsed) {
-        alert("AI tidak mengirim format JSON yang valid.");
+        alert("AI tidak mengirim format JSON valid.");
         setLoading(false);
         return;
       }
 
-      // 🔥 Simpan hasil tes ke Firestore
+      // Simpan hasil ke Firestore
       const testObj = {
         id: genId(),
         createdAt: Date.now(),
-        result: parsed, // JSON lengkap
+        result: parsed,
       };
 
       const ref = doc(db, "notes", noteId);
@@ -102,21 +102,24 @@ ${answer}
 
       await updateDoc(ref, { understandingTests: newTests });
 
-      // Tampilkan hasil di modal
+      // Tampilkan hasil
       setResult(parsed);
-
       setLoading(false);
-      if (typeof onSaved === "function") onSaved();
+
+      // FIX HISTORY: beri waktu Firestore selesai update
+      setTimeout(() => {
+        if (typeof onSaved === "function") onSaved();
+      }, 150);
     } catch (err) {
       console.error(err);
-      alert("Gagal mengirim ke AI.");
+      alert("Gagal terhubung ke AI.");
       setLoading(false);
     }
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Background Blur */}
+      {/* Background */}
       <div
         className="absolute inset-0 bg-black/40 backdrop-blur-sm"
         onClick={onClose}
@@ -142,7 +145,6 @@ ${answer}
           placeholder="Tulis penjelasan kamu..."
         />
 
-        {/* Tombol Submit */}
         <div className="flex justify-end mt-4">
           <button
             onClick={submit}

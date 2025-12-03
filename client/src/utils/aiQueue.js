@@ -1,13 +1,14 @@
-// aiQueue.js — SIMPLE ROBUST API QUEUE
+// src/utils/aiQueue.js
+// Simple queue to prevent 429 Too Many Requests.
 
 class AIQueue {
   constructor() {
     this.queue = [];
     this.isProcessing = false;
-    this.minDelay = 1200; // 1.2 detik antar request (aman)
+    this.minDelay = 1200; // delay antar request (1.2s)
   }
 
-  async enqueue(task) {
+  enqueue(task) {
     return new Promise((resolve, reject) => {
       this.queue.push({ task, resolve, reject });
       this.processQueue();
@@ -29,7 +30,6 @@ class AIQueue {
       reject(err);
     }
 
-    // delay agar tidak kena rate limit
     setTimeout(() => {
       this.isProcessing = false;
       this.processQueue();

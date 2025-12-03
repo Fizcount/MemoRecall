@@ -10,7 +10,8 @@ import ProgressChart from "../components/ProgressChart";
 import AccordionTest from "../components/AccordionTest";
 import TeachAIModal from "../components/TeachAIModal";
 
-// ID Generator
+import { aiQueue } from "../utils/aiQueue";
+
 const genId = () =>
   Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9);
 
@@ -18,7 +19,6 @@ export default function NoteDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
 
-  // STATES
   const [note, setNote] = useState(null);
   const [text, setText] = useState("");
   const [editMode, setEditMode] = useState(false);
@@ -28,11 +28,10 @@ export default function NoteDetail() {
 
   const [isTestOpen, setIsTestOpen] = useState(false);
   const [isFlashcardOpen, setIsFlashcardOpen] = useState(false);
-  const [showAllTests, setShowAllTests] = useState(false);
-
   const [teachOpen, setTeachOpen] = useState(false);
 
-  // Fetch Catatan
+  const [showAllTests, setShowAllTests] = useState(false);
+
   const fetchNote = useCallback(async () => {
     const ref = doc(db, "notes", id);
     const snap = await getDoc(ref);
@@ -52,10 +51,8 @@ export default function NoteDetail() {
     fetchNote();
   }, [fetchNote]);
 
-  // Simpan Edit
   const saveEdit = async () => {
-    const ref = doc(db, "notes", id);
-    await updateDoc(ref, { text });
+    await updateDoc(doc(db, "notes", id), { text });
     setEditMode(false);
     fetchNote();
   };
@@ -66,163 +63,178 @@ export default function NoteDetail() {
     navigate("/");
   };
 
-  // RESET TES PEMAHAMAN
-  const resetUnderstanding = async () => {
-    if (!confirm("Hapus semua tes pemahaman?")) return;
-
-    const ref = doc(db, "notes", id);
-    await updateDoc(ref, { understandingTests: [] });
-
-    fetchNote();
-  };
-
-  // --------------------------------------------------
   // AI SUMMARY
-  // --------------------------------------------------
   const generateSummary = async () => {
     try {
       setLoadingSummary(true);
       const API_KEY = import.meta.env.VITE_GEMINI_KEY;
 
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${API_KEY}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [
-              { parts: [{ text: `Ringkas teks berikut secara singkat:\n\n${text}` }] }
-            ]
-          })
-        }
+      const resp = await aiQueue.enqueue(() =>
+        fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${API_KEY}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    { text: `Ringkas teks berikut secara singkat:\n\n${text}` },
+                  ],
+                },
+              ],
+            }),
+          }
+        )
       );
 
       const data = await resp.json();
       const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
 
-      const summary = raw.trim() || "(Tidak dapat merangkum)";
+      await updateDoc(doc(db, "notes", id), {
+        summary: raw.trim() || "(Tidak dapat merangkum)",
+      });
 
-      await updateDoc(doc(db, "notes", id), { summary });
       fetchNote();
-    } catch (err) {
-      console.error(err);
+    } catch {
+      alert("Gagal merangkum.");
     } finally {
       setLoadingSummary(false);
     }
   };
 
-  // --------------------------------------------------
-  // AI QUIZ → FLASHCARD AUTO OPEN
-  // --------------------------------------------------
-  const generateQuiz = async (numQuestions = 5) => {
+  // AI QUIZ
+  const generateQuiz = async (num = 5) => {
     try {
       setLoadingQuiz(true);
+
       const API_KEY = import.meta.env.VITE_GEMINI_KEY;
 
       const prompt = `
-Buatkan ${numQuestions} soal singkat (Q & A) dari teks berikut.
-Jawaban dalam JSON:
-{
-  "questions": [
-    { "q": "...", "a": "..." }
-  ]
-}
-Teks:
-${text}
-`;
+      Buatkan ${num} soal singkat (Q & A) dari teks berikut.
+      Format JSON:
+      {
+        "questions": [
+          { "q": "...", "a": "..." }
+        ]
+      }
+      Teks:
+      ${text}
+      `;
 
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${API_KEY}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-        }
+      const resp = await aiQueue.enqueue(() =>
+        fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${API_KEY}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+            }),
+          }
+        )
       );
 
       const data = await resp.json();
       const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
 
       let parsed = null;
-
       try {
         parsed = JSON.parse(raw);
       } catch {
-        const match = raw.match(/\{[\s\S]*\}/m);
-        if (match) parsed = JSON.parse(match[0]);
+        const m = raw.match(/\{[\s\S]*\}/m);
+        if (m) parsed = JSON.parse(m[0]);
       }
 
-      if (!parsed?.questions) {
-        alert("Format quiz salah.");
-        return;
-      }
+      if (!parsed?.questions) return alert("Format quiz salah.");
 
       const quizObj = {
         id: genId(),
-        questions: parsed.questions,
         createdAt: Date.now(),
+        questions: parsed.questions,
       };
 
       const ref = doc(db, "notes", id);
       const snap = await getDoc(ref);
-
       const old = snap.data();
 
-      const newArr = Array.isArray(old?.quizzes)
-        ? [...old.quizzes, quizObj]
-        : [quizObj];
+      const newArr = old.quizzes ? [...old.quizzes, quizObj] : [quizObj];
 
       await updateDoc(ref, { quizzes: newArr });
 
       fetchNote();
-
       setIsFlashcardOpen(true);
-    } catch (err) {
-      console.error(err);
+    } catch {
+      alert("Gagal membuat quiz.");
     } finally {
       setLoadingQuiz(false);
     }
   };
 
-  // --------------------------------------------------
-  // UI
-  // --------------------------------------------------
-
   return (
-    <div>
+    <div className="pb-16 max-w-3xl mx-auto px-4">
 
       {/* HEADER */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between mb-6 mt-4">
         <div>
           <Link to="/" className="text-indigo-600 hover:underline">
             ← Kembali
           </Link>
-          <h2 className="text-2xl font-semibold text-gray-800 mt-2">
-            Detail Catatan
-          </h2>
+          <h2 className="text-2xl font-semibold mt-2">Detail Catatan</h2>
         </div>
 
         <div className="flex gap-3">
           <button
             onClick={() => setEditMode(!editMode)}
-            className="px-3 py-1 bg-gray-200 rounded hover:bg-gray-300"
+            className="px-3 py-1 bg-gray-200 rounded"
           >
             {editMode ? "Batal" : "Edit"}
           </button>
 
           <button
             onClick={removeNote}
-            className="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-600"
+            className="px-3 py-1 bg-red-500 text-white rounded"
           >
             Hapus
           </button>
         </div>
       </div>
 
-      {/* CARD CONTENT */}
-      <div className="bg-white rounded-xl p-6 shadow-xl border border-gray-100">
+      {/* STICKY TOOLBAR */}
+      <div className="sticky top-[64px] z-40 bg-white/95 backdrop-blur border-b py-3 mb-4 shadow-sm">
+        <div className="flex flex-wrap gap-3">
+          <button
+            onClick={generateSummary}
+            className="px-4 py-2 bg-purple-600 text-white rounded"
+          >
+            {loadingSummary ? "Merangkum..." : "AI Summary"}
+          </button>
 
-        {/* EDIT MODE */}
+          <button
+            onClick={() => generateQuiz(5)}
+            className="px-4 py-2 bg-blue-600 text-white rounded"
+          >
+            {loadingQuiz ? "Membuat Quiz..." : "AI Quiz"}
+          </button>
+
+          <button
+            onClick={() => setIsTestOpen(true)}
+            className="px-4 py-2 bg-green-600 text-white rounded"
+          >
+            Tes Pemahaman
+          </button>
+
+          <button
+            onClick={() => setTeachOpen(true)}
+            className="px-4 py-2 bg-orange-500 text-white rounded"
+          >
+            Ajari AI
+          </button>
+        </div>
+      </div>
+
+      {/* CONTENT CARD */}
+      <div className="bg-white rounded-xl p-6 shadow">
         {editMode ? (
           <>
             <textarea
@@ -241,87 +253,46 @@ ${text}
           </>
         ) : (
           <>
-            <p className="whitespace-pre-wrap text-gray-800">{note?.text}</p>
+            <p className="whitespace-pre-wrap">{note?.text}</p>
 
-            {/* ACTION BUTTONS */}
-            <div className="flex flex-wrap gap-3 mt-6">
-
-              <button
-                onClick={generateSummary}
-                className="px-4 py-2 rounded-lg bg-purple-600 text-white shadow hover:bg-purple-700"
-              >
-                {loadingSummary ? "Merangkum..." : "AI Summary"}
-              </button>
-
-              <button
-                onClick={() => generateQuiz(5)}
-                className="px-4 py-2 rounded-lg bg-blue-600 text-white shadow hover:bg-blue-700"
-              >
-                {loadingQuiz ? "Membuat Quiz..." : "AI Quiz"}
-              </button>
-
-              <button
-                onClick={() => setIsTestOpen(true)}
-                className="px-4 py-2 rounded-lg bg-green-600 text-white shadow hover:bg-green-700"
-              >
-                Tes Pemahaman
-              </button>
-
-              <button
-                onClick={() => setTeachOpen(true)}
-                className="px-4 py-2 rounded-lg bg-orange-500 text-white shadow hover:bg-orange-600"
-              >
-                Ajari AI
-              </button>
-            </div>
-
-            {/* SUMMARY */}
             {note?.summary && (
-              <div className="bg-gray-100 rounded p-4 mt-5">
-                <h3 className="font-semibold text-gray-700 mb-2">Ringkasan</h3>
-                <p className="text-sm text-gray-700">{note.summary}</p>
+              <div className="bg-gray-100 p-3 rounded mt-4">
+                <h4 className="font-medium">Ringkasan</h4>
+                <p className="mt-2">{note.summary}</p>
               </div>
             )}
 
-            {/* TES PEMAHAMAN */}
             {Array.isArray(note?.understandingTests) &&
               note.understandingTests.length > 0 && (
                 <div className="mt-8">
-                  <div className="flex justify-between items-center mb-2">
-                    <h3 className="text-lg font-semibold text-gray-800">Tes Pemahaman</h3>
+                  <h3 className="text-lg font-semibold mb-3 text-gray-800">
+                    Riwayat Tes Pemahaman
+                  </h3>
 
-                    <button
-                      onClick={resetUnderstanding}
-                      className="px-3 py-1 bg-red-500 text-white rounded text-sm hover:bg-red-600"
-                    >
-                      Reset Pemahaman
-                    </button>
+                  <div className="space-y-3">
+                    {note.understandingTests
+                      .slice()
+                      .reverse()
+                      .slice(0, 3)
+                      .map((t) => (
+                        <AccordionTest key={t.id} test={t} noteId={id} />
+                      ))}
                   </div>
-
-                  {/* Tampilkan 3 terakhir */}
-                  {note.understandingTests
-                    .slice()
-                    .reverse()
-                    .slice(0, 3)
-                    .map((t) => (
-                      <AccordionTest key={t.id} test={t} noteId={id} />
-                    ))}
 
                   {note.understandingTests.length > 3 && (
                     <button
                       onClick={() => setShowAllTests(true)}
-                      className="text-indigo-600 hover:underline mt-2"
+                      className="mt-3 text-indigo-600 hover:underline"
                     >
-                      Lihat semua ({note.understandingTests.length})
+                      Lihat Semua ({note.understandingTests.length})
                     </button>
                   )}
                 </div>
               )}
 
-            {/* CHART */}
             {Array.isArray(note?.understandingTests) &&
               note.understandingTests.length > 0 && (
-                <div className="mt-6">
+                <div className="mt-10">
                   <ProgressChart tests={note.understandingTests} />
                 </div>
               )}
@@ -329,11 +300,10 @@ ${text}
         )}
       </div>
 
-      {/* MODALS ------------------------------------------------ */}
-
+      {/* MODALS */}
       {isTestOpen && (
         <UnderstandingTestModal
-          open={isTestOpen}
+          open
           onClose={() => setIsTestOpen(false)}
           noteText={note?.text || ""}
           noteId={id}
@@ -344,7 +314,6 @@ ${text}
         />
       )}
 
-      {/* FLASHCARD */}
       {isFlashcardOpen && note?.quizzes?.length > 0 && (
         <FlashcardPlayer
           quiz={note.quizzes[note.quizzes.length - 1]}
@@ -352,22 +321,20 @@ ${text}
         />
       )}
 
-      {/* AJARI AI */}
       {teachOpen && (
         <TeachAIModal
-          open={teachOpen}
+          open
           onClose={() => setTeachOpen(false)}
           noteText={note?.text || ""}
         />
       )}
 
-      {/* MODAL SEMUA TES */}
       {showAllTests && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
-          <div className="bg-white w-full max-w-2xl p-6 rounded-xl shadow-xl">
-            <h3 className="text-xl font-semibold mb-3">Semua Tes Pemahaman</h3>
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center">
+          <div className="bg-white w-full max-w-2xl rounded-xl shadow-lg p-6 animate-fadeIn">
+            <h3 className="text-xl font-semibold mb-4">Semua Tes Pemahaman</h3>
 
-            <div className="max-h-[70vh] overflow-y-auto space-y-3 pr-2">
+            <div className="max-h-[70vh] overflow-y-auto pr-2 space-y-3">
               {note.understandingTests
                 .slice()
                 .reverse()
@@ -378,7 +345,7 @@ ${text}
 
             <div className="flex justify-end mt-4">
               <button
-                className="px-4 py-2 bg-gray-200 rounded hover:bg-gray-300"
+                className="px-4 py-2 bg-gray-200 rounded"
                 onClick={() => setShowAllTests(false)}
               >
                 Tutup
@@ -387,7 +354,6 @@ ${text}
           </div>
         </div>
       )}
-
     </div>
   );
 }
