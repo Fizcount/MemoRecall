@@ -1,27 +1,23 @@
-// src/components/ProtectedRoute.jsx
-import { auth } from "../services/firebaseConfig";
-import { onAuthStateChanged } from "firebase/auth";
-import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
+import { useAuth } from "../context/useAuth";
 
 export default function ProtectedRoute({ children }) {
-  const [user, setUser] = useState(undefined);
+  const { user, loading } = useAuth();
 
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => {
-      console.log("AUTH STATE:", u);
-      setUser(u);
-    });
-    return () => unsub();
-  }, []);
-
-  if (user === undefined) {
-    return <div className="p-6 text-gray-600">Loading...</div>;
+  // Saat Firebase masih ngecek session
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center text-gray-500">
+        Checking session...
+      </div>
+    );
   }
 
-  if (user === null) {
+  // Belum login → lempar ke login
+  if (!user) {
     return <Navigate to="/login" replace />;
   }
 
+  // Sudah login → izinkan akses halaman
   return children;
 }
