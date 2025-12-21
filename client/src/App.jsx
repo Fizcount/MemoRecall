@@ -6,7 +6,7 @@ import NoteDetail from "./pages/NoteDetail";
 import Features from "./pages/Features";
 import Notes from "./pages/Notes";
 import Profile from "./pages/Profile";
-import Login from "./pages/Login";
+import Login from "./pages/login";
 
 import ProtectedRoute from "./components/ProtectedRoute";
 import { logout } from "./services/auth";
@@ -56,9 +56,9 @@ export default function App() {
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3">
             <div className="flex items-center justify-between">
               {/* LOGO */}
-              <Link to="/" className="flex items-center gap-3">
+              <Link to="/" className="flex items-center gap-4">
                 <div
-                  className="w-9 h-9 opacity-90"
+                  className="w-9 h-9 opacity-90 relative -top-[4px]"
                   dangerouslySetInnerHTML={{ __html: logoSVG }}
                 />
                 <span className="text-lg font-semibold text-gray-900 tracking-wide">

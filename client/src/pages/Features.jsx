@@ -22,10 +22,15 @@ export default function Features() {
       desc: "Kamu berperan sebagai guru dan AI sebagai murid. Mengajar adalah teknik pembelajaran paling kuat.",
     },
     {
+      title: "Forgetting Curve",
+      desc: "Menganalisis penurunan ingatan seiring waktu berdasarkan aktivitas belajarmu. Sistem akan membantu menentukan kapan waktu terbaik untuk mengulang materi agar tidak lupa.",
+    },
+    {
       title: "Progress Analytics",
       desc: "Visualisasi grafik perkembangan belajarmu dari waktu ke waktu. Pantau peningkatan pemahamanmu.",
     },
   ];
+
 
   const toggle = (i) => setOpenIndex(openIndex === i ? null : i);
 

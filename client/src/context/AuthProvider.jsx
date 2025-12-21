@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AuthContext } from "./authContext";
+import { AuthContext } from "./AuthContext";
 import { listenAuth } from "../services/auth";
 
 export default function AuthProvider({ children }) {
