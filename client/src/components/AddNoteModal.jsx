@@ -1,7 +1,8 @@
 // src/components/AddNoteModal.jsx
 import { useState } from "react";
 import { addDoc, collection } from "firebase/firestore";
-import { db } from "../services/firebaseConfig";
+import { db, auth } from "../services/firebaseConfig";
+import { aiQueue } from "../utils/aiQueue"; // ⭐ Tambah ini
 
 export default function AddNoteModal({ open, onClose, fetchNotes }) {
   const [text, setText] = useState("");
@@ -11,6 +12,10 @@ export default function AddNoteModal({ open, onClose, fetchNotes }) {
 
   const save = async () => {
     if (!text.trim()) return alert("Isi catatan dulu kakak!");
+
+    if (!auth.currentUser) {
+      return alert("Login dulu ya kakak ❤️");
+    }
 
     try {
       setLoading(true);
@@ -35,22 +40,25 @@ Teks:
 ${text}
 `;
 
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${API_KEY}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-          }),
-        }
+      // ⭐ FIXED — Gunakan antrean AI untuk mencegah 429
+      const resp = await aiQueue.enqueue(() =>
+        fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent
+?key=${API_KEY}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+            }),
+          }
+        )
       );
 
       const data = await resp.json();
       const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
 
       let parsed = null;
-
       try {
         parsed = JSON.parse(raw);
       } catch {
@@ -70,6 +78,7 @@ ${text}
         quizzes: [],
         understandingTests: [],
         summary: "",
+        owner: auth.currentUser.uid, // ⭐ WAJIB UNTUK FIRESTORE RULES
       });
 
       setText("");

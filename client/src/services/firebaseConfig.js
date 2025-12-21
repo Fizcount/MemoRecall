@@ -1,8 +1,8 @@
-// Import fungsi dari SDK Firebase
+// src/services/firebaseConfig.js
 import { initializeApp } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
+import { getAuth } from "firebase/auth";
 
-// Konfigurasi Firebase project MemoRecall
 const firebaseConfig = {
   apiKey: "AIzaSyCYlCw1A1mihc7LBgJMHrIBZ5cR7ovoa7o",
   authDomain: "memorecall-dev-a10d4.firebaseapp.com",
@@ -12,11 +12,15 @@ const firebaseConfig = {
   appId: "1:917426718545:web:d321a3bf147e8239663570",
 };
 
-// Inisialisasi Firebase App
+// JANGAN TARUH IMPORT LAIN SEBELUM INI
+// JANGAN TARUH EXPORT SEBELUM INI
+
+// **INI HARUS PALING AWAL SEBELUM FIRESTORE AUTH**
 const app = initializeApp(firebaseConfig);
 
-// Inisialisasi Firestore Database
+// BARU boleh init Firestore & Auth
 const db = getFirestore(app);
+const auth = getAuth(app);
 
-// Ekspor supaya bisa dipakai di file lain
-export { db };
+// EXPORT DALAM SATU BLOK INI SAJA
+export { app, db, auth };

@@ -1,16 +1,10 @@
 // src/components/UnderstandingTestModal.jsx
 import { useState } from "react";
-import { db } from "../services/firebaseConfig";
-import { doc, getDoc, updateDoc } from "firebase/firestore";
-
-const genId = () =>
-  Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9);
 
 export default function UnderstandingTestModal({
   open,
   onClose,
   noteText,
-  noteId,
   onSaved,
 }) {
   const [answer, setAnswer] = useState("");
@@ -29,15 +23,10 @@ export default function UnderstandingTestModal({
       setLoading(true);
       const API_KEY = import.meta.env.VITE_GEMINI_KEY;
 
-      // PROMPT AI — mengikuti bahasa user
       const prompt = `
 Evaluasi penjelasan pengguna tentang materi berikut.
 Nilai pemahaman dalam rentang 0–100%.
-
-Ikuti bahasa yang digunakan oleh pengguna:
-- Jika user pakai bahasa Indonesia → jawab Indonesia.
-- Jika user pakai bahasa Inggris → jawab Inggris.
-- Jangan mencampur bahasa.
+Gunakan bahasa yang sama dengan user.
 
 Format JSON:
 {
@@ -54,9 +43,10 @@ Penjelasan pengguna:
 ${answer}
 `;
 
-      // Panggil Gemini
       const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${API_KEY}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent
+?key=${API_KEY}`,
+
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -68,10 +58,8 @@ ${answer}
 
       const data = await resp.json();
       const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-
       let parsed = null;
 
-      // Tangkap JSON
       try {
         parsed = JSON.parse(raw);
       } catch {
@@ -85,31 +73,21 @@ ${answer}
         return;
       }
 
-      // Simpan hasil ke Firestore
-      const testObj = {
-        id: genId(),
-        createdAt: Date.now(),
-        result: parsed,
+      // --- FIX: selalu kirimkan result lengkap ---
+      const safeResult = {
+        score: parsed.score ?? 0,
+        strengths: parsed.strengths ?? "",
+        weaknesses: parsed.weaknesses ?? "",
+        advice: parsed.advice ?? "",
       };
 
-      const ref = doc(db, "notes", noteId);
-      const snap = await getDoc(ref);
-      const old = snap.data();
-
-      const newTests = Array.isArray(old?.understandingTests)
-        ? [...old.understandingTests, testObj]
-        : [testObj];
-
-      await updateDoc(ref, { understandingTests: newTests });
-
-      // Tampilkan hasil
-      setResult(parsed);
+      setResult(safeResult);
       setLoading(false);
 
-      // FIX HISTORY: beri waktu Firestore selesai update
-      setTimeout(() => {
-        if (typeof onSaved === "function") onSaved();
-      }, 150);
+      // Kirim result ke NoteDetail
+      if (typeof onSaved === "function") {
+        onSaved(safeResult);
+      }
     } catch (err) {
       console.error(err);
       alert("Gagal terhubung ke AI.");
@@ -119,13 +97,11 @@ ${answer}
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Background */}
       <div
         className="absolute inset-0 bg-black/40 backdrop-blur-sm"
         onClick={onClose}
       />
 
-      {/* Modal */}
       <div className="relative z-10 bg-white w-full max-w-2xl rounded-xl p-6 shadow-xl animate-fadeIn">
         <div className="flex justify-between items-center mb-4">
           <h3 className="text-xl font-semibold">Tes Pemahaman</h3>
@@ -155,7 +131,6 @@ ${answer}
           </button>
         </div>
 
-        {/* HASIL */}
         {result && (
           <div className="mt-6 bg-gray-100 p-4 rounded-lg">
             <h4 className="font-semibold mb-2">Hasil Evaluasi</h4>

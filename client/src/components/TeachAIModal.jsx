@@ -31,7 +31,8 @@ export default function TeachAIModal({ open, onClose, noteText }) {
     setAiTyping(true);
     playSound("typing");
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${API_KEY}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent
+?key=${API_KEY}`;
     const body = {
       contents: [{ parts: [{ text: prompt }] }],
     };
