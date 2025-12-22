@@ -12,6 +12,7 @@ import TeachAIModal from "../components/TeachAIModal";
 
 import { aiQueue } from "../utils/aiQueue";
 import { recordReview } from "../services/notesService";
+import { generateAI } from "../services/aiService"; // ✅ HANYA INI YANG DITAMBAH
 
 const genId = () =>
   Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9);
@@ -78,29 +79,13 @@ export default function NoteDetail() {
   const generateSummary = async () => {
     try {
       setLoadingSummary(true);
-      const API_KEY = import.meta.env.VITE_GEMINI_KEY;
 
-      const resp = await aiQueue.enqueue(() =>
-        fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${API_KEY}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [
-                {
-                  parts: [
-                    { text: `Ringkas teks berikut secara singkat:\n\n${text}` },
-                  ],
-                },
-              ],
-            }),
-          }
-        )
+      const raw = await aiQueue.enqueue(() =>
+        generateAI({
+          type: "summary",
+          prompt: `Ringkas teks berikut secara singkat:\n\n${text}`,
+        })
       );
-
-      const data = await resp.json();
-      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
 
       await updateDoc(doc(db, "notes", id), {
         summary: raw.trim() || "(Tidak dapat merangkum)",
@@ -116,7 +101,6 @@ export default function NoteDetail() {
   const generateQuiz = async (num = 5) => {
     try {
       setLoadingQuiz(true);
-      const API_KEY = import.meta.env.VITE_GEMINI_KEY;
 
       const prompt = `
 Buatkan ${num} soal singkat (Q & A) dari teks berikut.
@@ -130,21 +114,12 @@ Teks:
 ${text}
 `;
 
-      const resp = await aiQueue.enqueue(() =>
-        fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${API_KEY}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-            }),
-          }
-        )
+      const raw = await aiQueue.enqueue(() =>
+        generateAI({
+          type: "quiz",
+          prompt,
+        })
       );
-
-      const data = await resp.json();
-      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
 
       let parsed = null;
       try {

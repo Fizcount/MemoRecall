@@ -2,8 +2,32 @@
 import { useState } from "react";
 import { addDoc, collection } from "firebase/firestore";
 import { db, auth } from "../services/firebaseConfig";
-import { aiQueue } from "../utils/aiQueue"; // ⭐ Tambah ini
+import { aiQueue } from "../utils/aiQueue";
 
+/* ================= AI HELPER (LOCAL, DINAMIS) ================= */
+async function callAI({ prompt, model }) {
+  const API_KEY = import.meta.env.VITE_OPENROUTER_KEY;
+
+  const resp = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${API_KEY}`,
+      "Content-Type": "application/json",
+      "HTTP-Referer": "http://localhost:5173",
+      "X-Title": "MemoRecall",
+    },
+    body: JSON.stringify({
+      model,
+      messages: [{ role: "user", content: prompt }],
+      temperature: 0.2,
+    }),
+  });
+
+  const data = await resp.json();
+  return data?.choices?.[0]?.message?.content ?? "";
+}
+
+/* ================= COMPONENT ================= */
 export default function AddNoteModal({ open, onClose, fetchNotes }) {
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
@@ -12,17 +36,15 @@ export default function AddNoteModal({ open, onClose, fetchNotes }) {
 
   const save = async () => {
     if (!text.trim()) return alert("Isi catatan dulu kakak!");
-
-    if (!auth.currentUser) {
-      return alert("Login dulu ya kakak ❤️");
-    }
+    if (!auth.currentUser) return alert("Login dulu ya kakak ❤️");
 
     try {
       setLoading(true);
 
-      const API_KEY = import.meta.env.VITE_GEMINI_KEY;
+      // 🔧 GANTI MODEL CUKUP DI SINI
+      const AI_MODEL = "xiaomi/mimo-v2-flash:free";
 
-      // 🔥 PROMPT AI: Tentukan kategori + ikon
+      // 🔥 PROMPT AI: kategori + ikon
       const prompt = `
 Berdasarkan isi teks berikut, tentukan kategori paling sesuai dan berikan emoji ikonnya.
 Balas dalam format JSON:
@@ -40,24 +62,15 @@ Teks:
 ${text}
 `;
 
-      // ⭐ FIXED — Gunakan antrean AI untuk mencegah 429
-      const resp = await aiQueue.enqueue(() =>
-        fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent
-?key=${API_KEY}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-            }),
-          }
-        )
+      // 🔒 Panggil AI lewat queue (anti 429)
+      const raw = await aiQueue.enqueue(() =>
+        callAI({
+          model: AI_MODEL,
+          prompt,
+        })
       );
 
-      const data = await resp.json();
-      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-
+      // 🧠 Parsing JSON tahan banting
       let parsed = null;
       try {
         parsed = JSON.parse(raw);
@@ -69,7 +82,7 @@ ${text}
       const category = parsed?.category || "General";
       const icon = parsed?.icon || "📝";
 
-      // 🔥 Simpan catatan BARU ke Firestore
+      // 🔥 Simpan ke Firestore
       await addDoc(collection(db, "notes"), {
         text: text.trim(),
         category,
@@ -78,12 +91,11 @@ ${text}
         quizzes: [],
         understandingTests: [],
         summary: "",
-        owner: auth.currentUser.uid, // ⭐ WAJIB UNTUK FIRESTORE RULES
+        owner: auth.currentUser.uid,
       });
 
       setText("");
       setLoading(false);
-
       if (fetchNotes) fetchNotes();
       onClose();
     } catch (err) {

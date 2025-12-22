@@ -1,5 +1,7 @@
 // src/components/UnderstandingTestModal.jsx
 import { useState } from "react";
+import { generateAI } from "../services/aiService"; // ✅ TAMBAH INI
+import { aiQueue } from "../utils/aiQueue"; // ✅ PAKAI QUEUE (KONSISTEN)
 
 export default function UnderstandingTestModal({
   open,
@@ -21,7 +23,6 @@ export default function UnderstandingTestModal({
 
     try {
       setLoading(true);
-      const API_KEY = import.meta.env.VITE_GEMINI_KEY;
 
       const prompt = `
 Evaluasi penjelasan pengguna tentang materi berikut.
@@ -43,21 +44,14 @@ Penjelasan pengguna:
 ${answer}
 `;
 
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent
-?key=${API_KEY}`,
-
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-          }),
-        }
+      /* ================= CALL AI ================= */
+      const raw = await aiQueue.enqueue(() =>
+        generateAI({
+          type: "test",
+          prompt,
+        })
       );
 
-      const data = await resp.json();
-      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
       let parsed = null;
 
       try {

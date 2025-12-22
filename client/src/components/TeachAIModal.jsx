@@ -4,6 +4,7 @@ import ReactMarkdown from "react-markdown";
 
 import { aiQueue } from "../utils/aiQueue";
 import { playSound, stopTypingSound } from "../utils/sound";
+import { generateAI } from "../services/aiService"; // ✅ TAMBAH INI
 
 export default function TeachAIModal({ open, onClose, noteText }) {
   const [messages, setMessages] = useState([]);
@@ -13,7 +14,6 @@ export default function TeachAIModal({ open, onClose, noteText }) {
   const [aiTyping, setAiTyping] = useState(false);
 
   const chatRef = useRef(null);
-  const API_KEY = import.meta.env.VITE_GEMINI_KEY;
 
   useEffect(() => {
     if (chatRef.current)
@@ -27,34 +27,23 @@ export default function TeachAIModal({ open, onClose, noteText }) {
 
   if (!open) return null;
 
+  /* ================= ASK AI ================= */
   const askAI = async (prompt) => {
     setAiTyping(true);
     playSound("typing");
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent
-?key=${API_KEY}`;
-    const body = {
-      contents: [{ parts: [{ text: prompt }] }],
-    };
-
     try {
-      const resp = await aiQueue.enqueue(() =>
-        fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
+      const reply = await aiQueue.enqueue(() =>
+        generateAI({
+          type: "test",
+          prompt,
         })
       );
-
-      const data = await resp.json();
 
       setAiTyping(false);
       stopTypingSound();
 
-      return (
-        data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-        "AI tidak dapat menjawab."
-      );
+      return reply || "AI tidak dapat menjawab.";
     } catch (err) {
       setAiTyping(false);
       stopTypingSound();
@@ -63,6 +52,7 @@ export default function TeachAIModal({ open, onClose, noteText }) {
     }
   };
 
+  /* ================= SEND MESSAGE ================= */
   const sendMessage = async () => {
     if (!input.trim()) {
       playSound("error");
@@ -82,6 +72,7 @@ export default function TeachAIModal({ open, onClose, noteText }) {
     const userContent = input;
     setInput("");
 
+    /* ===== STEP 5 (FINAL EVALUATION) ===== */
     if (step === 5) {
       const finalPrompt = `
 Buat EVALUASI AKHIR berdasarkan jawaban pengguna berikut:
@@ -93,6 +84,7 @@ Format:
 - Penjelasan 2 kalimat
 - 1 saran belajar tambahan
 `;
+
       try {
         const reply = await askAI(finalPrompt);
 
@@ -113,6 +105,7 @@ Format:
       return;
     }
 
+    /* ===== NORMAL QUESTION FLOW ===== */
     const prompt = `
 Kamu adalah seseorang dewasa yang benar-benar belum memahami topik ini.
 Tugasmu adalah bertanya untuk menguji pemahaman pengguna.
@@ -153,6 +146,7 @@ ${userContent}
     }
   };
 
+  /* ================= RENDER ================= */
   return (
     <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-3">
       <div className="bg-white w-full max-w-2xl rounded-xl shadow-xl p-6 flex flex-col max-h-[90vh]">
