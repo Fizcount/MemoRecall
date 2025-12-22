@@ -1,8 +1,8 @@
-// src/components/AddNoteModal.jsx
 import { useState } from "react";
 import { addDoc, collection } from "firebase/firestore";
 import { db, auth } from "../services/firebaseConfig";
 import { aiQueue } from "../utils/aiQueue";
+import SmartNoteInput from "./SmartNoteInput";
 
 /* ================= AI HELPER (LOCAL, DINAMIS) ================= */
 async function callAI({ prompt, model }) {
@@ -13,7 +13,7 @@ async function callAI({ prompt, model }) {
     headers: {
       Authorization: `Bearer ${API_KEY}`,
       "Content-Type": "application/json",
-      "HTTP-Referer": "http://localhost:5173",
+      "HTTP-Referer": window.location.origin,
       "X-Title": "MemoRecall",
     },
     body: JSON.stringify({
@@ -44,7 +44,7 @@ export default function AddNoteModal({ open, onClose, fetchNotes }) {
       // 🔧 GANTI MODEL CUKUP DI SINI
       const AI_MODEL = "xiaomi/mimo-v2-flash:free";
 
-      // 🔥 PROMPT AI: kategori + ikon
+      // 🔥 PROMPT AI
       const prompt = `
 Berdasarkan isi teks berikut, tentukan kategori paling sesuai dan berikan emoji ikonnya.
 Balas dalam format JSON:
@@ -62,7 +62,6 @@ Teks:
 ${text}
 `;
 
-      // 🔒 Panggil AI lewat queue (anti 429)
       const raw = await aiQueue.enqueue(() =>
         callAI({
           model: AI_MODEL,
@@ -70,7 +69,6 @@ ${text}
         })
       );
 
-      // 🧠 Parsing JSON tahan banting
       let parsed = null;
       try {
         parsed = JSON.parse(raw);
@@ -82,7 +80,6 @@ ${text}
       const category = parsed?.category || "General";
       const icon = parsed?.icon || "📝";
 
-      // 🔥 Simpan ke Firestore
       await addDoc(collection(db, "notes"), {
         text: text.trim(),
         category,
@@ -117,12 +114,8 @@ ${text}
           </button>
         </div>
 
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Tulis catatan..."
-          className="w-full h-40 border rounded p-2"
-        />
+        {/* 🔥 SMART INPUT */}
+        <SmartNoteInput value={text} onChange={setText} />
 
         <div className="flex justify-end gap-2 mt-3">
           <button onClick={onClose} className="px-3 py-1 bg-gray-200 rounded">
