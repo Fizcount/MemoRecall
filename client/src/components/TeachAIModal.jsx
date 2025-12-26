@@ -4,7 +4,7 @@ import ReactMarkdown from "react-markdown";
 
 import { aiQueue } from "../utils/aiQueue";
 import { playSound, stopTypingSound } from "../utils/sound";
-import { generateAI } from "../services/aiService"; // ✅ TAMBAH INI
+import { generateAI } from "../services/aiService";
 
 export default function TeachAIModal({ open, onClose, noteText }) {
   const [messages, setMessages] = useState([]);
@@ -13,220 +13,490 @@ export default function TeachAIModal({ open, onClose, noteText }) {
   const [finished, setFinished] = useState(false);
   const [aiTyping, setAiTyping] = useState(false);
 
-  const chatRef = useRef(null);
+  // State Suara
+  const [isListening, setIsListening] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [availableVoices, setAvailableVoices] = useState([]); // ✅ Simpan daftar suara
 
+  const chatRef = useRef(null);
+  const inputRef = useRef(null);
+
+  // 1. LOAD VOICES (PENTING: Browser butuh waktu load suara)
+  useEffect(() => {
+    const loadVoices = () => {
+      const voices = window.speechSynthesis.getVoices();
+      if (voices.length > 0) {
+        setAvailableVoices(voices);
+      }
+    };
+
+    loadVoices();
+    // Chrome perlu event listener ini karena load suara async
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+  }, []);
+
+  // Auto-scroll
   useEffect(() => {
     if (chatRef.current)
       chatRef.current.scrollTop = chatRef.current.scrollHeight;
-  }, [messages]);
+  }, [messages, aiTyping]);
 
+  // Auto-Focus
   useEffect(() => {
-    if (open) playSound("modal-open");
-    else playSound("modal-close");
+    if (open && !aiTyping && !finished && inputRef.current) {
+      setTimeout(() => inputRef.current.focus(), 100);
+    }
+  }, [open, aiTyping, finished]);
+
+  // Intro
+  useEffect(() => {
+    if (open) {
+      playSound("modal-open");
+      if (messages.length === 0) {
+        const introText =
+          "Halo! Saya siap belajar. Coba jelaskan topik ini kepada saya?";
+        setMessages([
+          {
+            role: "assistant",
+            id: "intro",
+            text: introText,
+          },
+        ]);
+        // Delay dikit biar suara siap
+        setTimeout(() => speak(introText), 500);
+      }
+    } else {
+      playSound("modal-close");
+      cancelSpeech();
+    }
   }, [open]);
 
   if (!open) return null;
 
-  /* ================= ASK AI ================= */
-  const askAI = async (prompt) => {
-    setAiTyping(true);
-    playSound("typing");
+  /* ================= VOICE LOGIC (IMPROVED) ================= */
 
-    try {
-      const reply = await aiQueue.enqueue(() =>
-        generateAI({
-          type: "test",
-          prompt,
-        })
-      );
+  // 1. Text-to-Speech (AI Bicara - LEBIH NATURAL)
+  const speak = (text) => {
+    if (!window.speechSynthesis) return;
 
-      setAiTyping(false);
-      stopTypingSound();
+    window.speechSynthesis.cancel(); // Stop suara sebelumnya
 
-      return reply || "AI tidak dapat menjawab.";
-    } catch (err) {
-      setAiTyping(false);
-      stopTypingSound();
-      console.error("TeachAI Error:", err);
-      throw err;
+    const cleanText = text.replace(/[#*`_]/g, "");
+    const utterance = new SpeechSynthesisUtterance(cleanText);
+
+    // ✅ LOGIKA PEMILIHAN SUARA INDONESIA TERBAIK
+    // Prioritas: Google Indonesia -> Microsoft Indonesia -> Apapun yang 'id-ID'
+    const indoVoice =
+      availableVoices.find(
+        (v) => v.lang === "id-ID" && v.name.includes("Google")
+      ) ||
+      availableVoices.find(
+        (v) => v.lang === "id-ID" && v.name.includes("Microsoft")
+      ) ||
+      availableVoices.find((v) => v.lang === "id-ID");
+
+    if (indoVoice) {
+      utterance.voice = indoVoice;
+      utterance.lang = "id-ID";
+    } else {
+      // Fallback jika tidak ada suara Indo sama sekali (jarang terjadi di HP modern)
+      utterance.lang = "id-ID";
     }
+
+    utterance.rate = 1.0;
+    utterance.pitch = 1.0;
+
+    utterance.onstart = () => setIsSpeaking(true);
+    utterance.onend = () => setIsSpeaking(false);
+    utterance.onerror = () => setIsSpeaking(false);
+
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const cancelSpeech = () => {
+    if (window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+    }
+  };
+
+  // 2. Speech-to-Text (User Bicara)
+  const toggleListening = () => {
+    const SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      alert("Browser ini tidak mendukung fitur suara. Gunakan Chrome/Edge.");
+      return;
+    }
+
+    if (isListening) {
+      setIsListening(false);
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = "id-ID";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => {
+      setIsListening(true);
+      playSound("click");
+    };
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      setInput((prev) => (prev ? prev + " " + transcript : transcript));
+    };
+
+    recognition.onerror = (event) => {
+      console.error("Speech Error:", event.error);
+      setIsListening(false);
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+
+    recognition.start();
   };
 
   /* ================= SEND MESSAGE ================= */
   const sendMessage = async () => {
-    if (!input.trim()) {
-      playSound("error");
-      return;
-    }
+    if (!input.trim() || aiTyping) return;
 
-    if (finished) return;
-
-    const userMsg = {
-      role: "user",
-      text: input,
-      id: Date.now(),
-    };
-    setMessages((prev) => [...prev, userMsg]);
-    playSound("send-whoosh");
+    cancelSpeech(); // Stop AI ngomong kalau user kirim chat
 
     const userContent = input;
+    const userMsg = { role: "user", text: input, id: Date.now() };
+    setMessages((prev) => [...prev, userMsg]);
     setInput("");
+    setAiTyping(true);
+    playSound("send-whoosh");
 
-    /* ===== STEP 5 (FINAL EVALUATION) ===== */
+    let prompt = "";
+
     if (step === 5) {
-      const finalPrompt = `
-Buat EVALUASI AKHIR berdasarkan jawaban pengguna berikut:
+      prompt = `
+        Buat EVALUASI AKHIR berdasarkan jawaban pengguna berikut:
+        "${userContent}"
+        
+        Isi Catatan Asli:
+        "${noteText ? noteText.slice(0, 10000) : ""}"
 
-"${userContent}"
+        Format:
+        - Persentase pemahaman (0–100%)
+        - Penjelasan 2 kalimat
+        - 1 saran belajar tambahan
+      `;
+    } else {
+      prompt = `
+        Kamu adalah seseorang dewasa yang benar-benar belum memahami topik ini.
+        Tugasmu adalah bertanya untuk menguji pemahaman pengguna.
 
-Format:
-- Persentase pemahaman (0–100%)
-- Penjelasan 2 kalimat
-- 1 saran belajar tambahan
-`;
+        Buat pertanyaan ke-${step} dari total 5.
+        Urutan tingkat:
+        1. dasar
+        2. definisi ulang
+        3. hubungan konsep
+        4. contoh konkret
+        5. pertanyaan kritis
 
-      try {
-        const reply = await askAI(finalPrompt);
+        HANYA bertanya. Jangan menjelaskan panjang lebar.
 
-        setMessages((prev) => [
-          ...prev,
-          {
-            role: "assistant",
-            id: Date.now(),
-            text: `### 🎉 Sesi Selesai!\n\n${reply}`,
-          },
-        ]);
+        Isi catatan:
+        ${noteText ? noteText.slice(0, 10000) : ""}
 
-        playSound("success");
-        setFinished(true);
-      } catch {
-        playSound("error");
-      }
-      return;
+        Penjelasan pengguna:
+        ${userContent}
+      `;
     }
 
-    /* ===== NORMAL QUESTION FLOW ===== */
-    const prompt = `
-Kamu adalah seseorang dewasa yang benar-benar belum memahami topik ini.
-Tugasmu adalah bertanya untuk menguji pemahaman pengguna.
-
-Buat pertanyaan ke-${step} dari total 5.
-Urutan tingkat:
-1. dasar
-2. definisi ulang
-3. hubungan konsep
-4. contoh konkret
-5. pertanyaan kritis
-
-HANYA bertanya. Jangan menjelaskan.
-
-Isi catatan:
-${noteText}
-
-Penjelasan pengguna:
-${userContent}
-`;
-
     try {
-      const reply = await askAI(prompt);
+      playSound("typing");
+      const replyRaw = await aiQueue.enqueue(() =>
+        generateAI({ type: "test", prompt })
+      );
+      stopTypingSound();
+
+      let replyText = replyRaw;
+
+      if (step === 5) {
+        replyText = `### 🎉 Sesi Selesai!\n\n${replyRaw}`;
+        setFinished(true);
+        playSound("success");
+      } else {
+        replyText = `**Pertanyaan ${step}/5:**\n\n${replyRaw}`;
+        setStep((prev) => prev + 1);
+        playSound("click");
+      }
 
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          id: Date.now(),
-          text: `**Pertanyaan ${step}/5:**\n\n${reply}`,
+          id: Date.now() + 1,
+          text: replyText,
         },
       ]);
 
-      playSound("click");
-      setStep((s) => s + 1);
-    } catch {
+      speak(replyText); // AI bicara
+    } catch (err) {
+      console.error("AI Error:", err);
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          id: Date.now() + 1,
+          text: "Maaf, koneksi terputus.",
+        },
+      ]);
       playSound("error");
+    } finally {
+      setAiTyping(false);
+      stopTypingSound();
     }
   };
 
   /* ================= RENDER ================= */
   return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-3">
-      <div className="bg-white w-full max-w-2xl rounded-xl shadow-xl p-6 flex flex-col max-h-[90vh]">
-        <h2 className="text-xl font-semibold mb-3">Mode Ajari AI</h2>
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fadeIn">
+      <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col h-[85vh] overflow-hidden border border-gray-200">
+        {/* HEADER */}
+        <div className="px-6 py-4 border-b bg-indigo-50/50 flex justify-between items-center">
+          <div>
+            <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+              <ChatIcon />
+              Mode Ajari AI
+              {isSpeaking && (
+                <span className="text-xs font-normal animate-pulse text-indigo-600">
+                  🔊 Berbicara...
+                </span>
+              )}
+            </h2>
+            <p className="text-xs text-gray-500 mt-0.5">
+              {finished ? "Sesi Selesai" : `Pertanyaan ${step} dari 5`}
+            </p>
+          </div>
+          <button
+            onClick={() => {
+              cancelSpeech();
+              onClose();
+            }}
+            className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-200 text-gray-400 hover:text-gray-600 transition"
+          >
+            <CloseIcon />
+          </button>
+        </div>
 
-        {!finished ? (
-          <p className="text-sm text-gray-600 mb-2">
-            {messages.length === 0
-              ? "Jelaskan topik ini kepada AI…"
-              : `Pertanyaan ${step}/5`}
-          </p>
-        ) : (
-          <p className="text-sm text-green-700 mb-2">✔ Sesi selesai!</p>
-        )}
-
+        {/* CHAT AREA */}
         <div
           ref={chatRef}
-          className="flex-1 overflow-y-auto border rounded-lg p-3 space-y-3 bg-gray-50"
+          className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50/30 scroll-smooth"
         >
           {messages.map((m) => (
             <div
               key={m.id}
-              className={`max-w-[75%] p-3 rounded-lg whitespace-pre-wrap ${
-                m.role === "user"
-                  ? "ml-auto bg-indigo-600 text-white"
-                  : "mr-auto bg-gray-200 text-gray-900"
+              className={`flex w-full ${
+                m.role === "user" ? "justify-end" : "justify-start"
               }`}
             >
-              <ReactMarkdown>{m.text}</ReactMarkdown>
+              {m.role === "assistant" && (
+                <button
+                  onClick={() => speak(m.text)}
+                  className="mr-2 mt-2 w-6 h-6 flex items-center justify-center rounded-full bg-white border border-gray-200 text-gray-400 hover:text-indigo-600 hover:border-indigo-200 transition"
+                  title="Baca ulang"
+                >
+                  <SpeakerIcon />
+                </button>
+              )}
+
+              <div
+                className={`
+                  max-w-[85%] px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-sm
+                  prose prose-sm max-w-none
+                  ${
+                    m.role === "user"
+                      ? "bg-indigo-600 text-white rounded-tr-none prose-invert"
+                      : "bg-white border border-gray-100 text-gray-800 rounded-tl-none"
+                  }
+                `}
+              >
+                <ReactMarkdown>{m.text}</ReactMarkdown>
+              </div>
             </div>
           ))}
 
           {aiTyping && (
-            <div className="mr-auto bg-gray-200 text-gray-700 p-3 rounded-lg w-[150px] animate-pulse">
-              AI sedang mengetik…
+            <div className="flex justify-start">
+              <div className="bg-white border px-4 py-3 rounded-2xl rounded-tl-none text-xs text-gray-500 animate-pulse shadow-sm">
+                Sedang berpikir...
+              </div>
             </div>
           )}
         </div>
 
-        <div className="flex gap-2 mt-4">
-          <input
-            className="flex-1 border rounded-lg px-3 py-2"
-            placeholder={
-              finished
-                ? "Sesi selesai"
-                : messages.length === 0
-                ? "Berikan pemahaman awal kepada AI…"
-                : "Jawab pertanyaan AI…"
-            }
-            disabled={finished}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                sendMessage();
+        {/* INPUT AREA */}
+        <div className="p-4 bg-white border-t">
+          <div className="relative flex gap-3 items-end">
+            <button
+              onClick={toggleListening}
+              className={`
+                mb-0.5 p-3 rounded-xl transition-all duration-300 flex items-center justify-center shadow-sm
+                ${
+                  isListening
+                    ? "bg-red-500 text-white animate-pulse shadow-red-200"
+                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                }
+              `}
+              title="Bicara (Voice Input)"
+            >
+              {isListening ? <MicIconActive /> : <MicIcon />}
+            </button>
+
+            <textarea
+              ref={inputRef}
+              className="flex-1 border border-gray-300 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-indigo-500 outline-none resize-none custom-scrollbar"
+              rows={2}
+              placeholder={
+                isListening
+                  ? "Mendengarkan..."
+                  : finished
+                  ? "Sesi selesai."
+                  : "Jawab pertanyaan AI..."
               }
-            }}
-          />
+              disabled={finished || aiTyping}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  sendMessage();
+                }
+              }}
+            />
 
-          <button
-            onClick={sendMessage}
-            disabled={finished}
-            className="px-4 py-2 bg-indigo-600 text-white rounded-lg active:scale-95 disabled:opacity-50"
-          >
-            Kirim
-          </button>
+            <button
+              onClick={sendMessage}
+              disabled={finished || aiTyping || !input.trim()}
+              className="mb-0.5 px-4 py-3 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 active:scale-95 disabled:opacity-50 transition-all shadow-md flex items-center justify-center"
+            >
+              <SendIcon />
+            </button>
+          </div>
+
+          <div className="text-center mt-2">
+            <button
+              onClick={() => {
+                cancelSpeech();
+                onClose();
+              }}
+              className="text-[10px] text-gray-400 hover:text-red-500 transition font-medium"
+            >
+              AKHIRI SESI
+            </button>
+          </div>
         </div>
-
-        <button
-          onClick={() => {
-            stopTypingSound();
-            playSound("modal-close");
-            onClose();
-          }}
-          className="mt-4 px-4 py-2 bg-gray-300 rounded hover:bg-gray-400"
-        >
-          Tutup
-        </button>
       </div>
     </div>
   );
 }
+
+/* ================= ICONS (SVG) ================= */
+const ChatIcon = () => (
+  <svg
+    className="w-5 h-5 text-indigo-600"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
+    />
+  </svg>
+);
+const CloseIcon = () => (
+  <svg
+    className="w-5 h-5"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M6 18L18 6M6 6l12 12"
+    />
+  </svg>
+);
+const SendIcon = () => (
+  <svg
+    className="w-5 h-5 transform rotate-90"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"
+    />
+  </svg>
+);
+const SpeakerIcon = () => (
+  <svg
+    className="w-4 h-4"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"
+    />
+  </svg>
+);
+const MicIcon = () => (
+  <svg
+    className="w-5 h-5"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"
+    />
+  </svg>
+);
+const MicIconActive = () => (
+  <svg
+    className="w-5 h-5"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"
+    />
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M12 18v3"
+    />
+  </svg>
+);

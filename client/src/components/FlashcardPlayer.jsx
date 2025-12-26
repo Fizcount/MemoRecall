@@ -3,93 +3,212 @@ import { useEffect, useState, useCallback } from "react";
 
 export default function FlashcardPlayer({ quiz, onExit }) {
   const [index, setIndex] = useState(0);
-  const [flipped, setFlipped] = useState(false);
+  const [isFlipped, setIsFlipped] = useState(false);
 
-  const currentCard = quiz?.questions?.[index] ?? null;
+  const questions = quiz?.questions || [];
+  const currentCard = questions[index];
+  const total = questions.length;
 
   useEffect(() => {
     document.body.style.overflow = "hidden";
     return () => (document.body.style.overflow = "auto");
   }, []);
 
-  const next = () => {
-    setFlipped(false);
-    setIndex((i) => (i + 1 < quiz.questions.length ? i + 1 : 0));
-  };
+  /* ================= NAVIGATION ================= */
+  const next = useCallback(() => {
+    setIsFlipped(false);
+    setTimeout(() => {
+      setIndex((i) => (i + 1 < total ? i + 1 : 0));
+    }, 150);
+  }, [total]);
 
-  const prev = () => {
-    setFlipped(false);
-    setIndex((i) => (i - 1 >= 0 ? i - 1 : quiz.questions.length - 1));
-  };
+  const prev = useCallback(() => {
+    setIsFlipped(false);
+    setTimeout(() => {
+      setIndex((i) => (i - 1 >= 0 ? i - 1 : total - 1));
+    }, 150);
+  }, [total]);
 
-  const flip = () => setFlipped((f) => !f);
+  const flip = useCallback(() => setIsFlipped((f) => !f), []);
 
-  const handleKey = useCallback(
-    (e) => {
+  /* ================= KEYBOARD LISTENER ================= */
+  useEffect(() => {
+    const handleKey = (e) => {
       if (e.key === "ArrowRight") next();
       if (e.key === "ArrowLeft") prev();
-      if (e.key === " ") flip();
+      if (e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        flip();
+      }
       if (e.key === "Escape") onExit();
-    },
-    [next, prev, flip, onExit]
-  );
+    };
 
-  useEffect(() => {
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [handleKey]);
+  }, [next, prev, flip, onExit]);
 
-  if (!currentCard)
-    return (
-      <div className="fixed inset-0 bg-black/70 flex items-center justify-center text-white text-xl">
-        Tidak ada pertanyaan.
-      </div>
-    );
+  if (!currentCard) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 flex flex-col text-white select-none">
-      <div className="flex justify-between items-center p-4 text-lg">
-        <span>Flashcard Mode</span>
-        <button onClick={onExit} className="text-white text-xl">
-          ✕
-        </button>
+    <div className="fixed inset-0 z-50 bg-slate-900/95 backdrop-blur-md flex flex-col text-white select-none animate-fadeIn">
+      {/* --- HEADER --- */}
+      <div className="flex justify-between items-center px-4 py-4 sm:p-6 w-full max-w-4xl mx-auto">
+        <div>
+          <h2 className="text-lg sm:text-xl font-bold">Flashcard</h2>
+          {/* TEXT RESPONSIVE: Beda tampilan di HP vs Laptop */}
+          <p className="text-xs sm:text-sm text-gray-400 mt-1">
+            <span className="sm:hidden">Ketuk kartu untuk balik kartu</span>
+            <span className="hidden sm:inline">
+              Tekan <kbd className="bg-white/20 px-1 rounded">Spasi</kbd> untuk
+              balik
+            </span>
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <span className="px-3 py-1 bg-white/10 rounded-full text-xs sm:text-sm font-medium">
+            {index + 1} / {total}
+          </span>
+          <button
+            onClick={onExit}
+            className="w-10 h-10 flex items-center justify-center rounded-full bg-white/10 hover:bg-red-500/80 transition active:scale-90"
+          >
+            ✕
+          </button>
+        </div>
       </div>
 
-      <div className="flex-1 flex items-center justify-center">
+      {/* --- MAIN CARD AREA --- */}
+      <div className="flex-1 flex items-center justify-center p-4 w-full">
+        {/* Container Kartu Responsive */}
         <div
-          className="relative w-[90%] max-w-xl h-64 perspective"
+          className="relative w-full max-w-2xl aspect-[4/5] sm:aspect-[3/2] perspective-1000 cursor-pointer group"
           onClick={flip}
         >
           <div
-            className={`relative w-full h-full duration-500 transform-style-preserve-3d cursor-pointer ${
-              flipped ? "rotate-y-180" : ""
-            }`}
+            className={`
+              relative w-full h-full duration-500 transform-style-3d shadow-2xl transition-transform
+              ${isFlipped ? "rotate-y-180" : ""}
+            `}
           >
-            {/* Front */}
-            <div className="absolute w-full h-full backface-hidden bg-white text-black rounded-xl shadow-xl flex items-center justify-center p-6 text-center text-lg">
-              {currentCard.q}
+            {/* FRONT (QUESTION) */}
+            <div
+              className="
+              absolute inset-0 backface-hidden
+              bg-white text-slate-800 
+              rounded-3xl shadow-xl border-b-[6px] border-gray-200
+              flex flex-col items-center justify-center p-6 sm:p-8 text-center
+            "
+            >
+              <span className="text-[10px] sm:text-xs font-bold text-gray-400 uppercase tracking-widest mb-3 sm:mb-4">
+                Pertanyaan
+              </span>
+              <p className="text-xl sm:text-3xl font-bold leading-relaxed overflow-y-auto max-h-[70%] w-full px-2 custom-scrollbar">
+                {currentCard.q}
+              </p>
+              <div className="mt-auto pt-4 text-[10px] sm:text-xs text-indigo-500 font-medium animate-pulse sm:hidden">
+                (Ketuk untuk jawaban)
+              </div>
             </div>
 
-            {/* Back */}
-            <div className="absolute w-full h-full backface-hidden bg-indigo-600 text-white rounded-xl shadow-xl flex items-center justify-center p-6 text-center text-lg rotate-y-180">
-              {currentCard.a}
+            {/* BACK (ANSWER) */}
+            <div
+              className="
+              absolute inset-0 backface-hidden rotate-y-180
+              bg-gradient-to-br from-indigo-600 to-purple-700 text-white
+              rounded-3xl shadow-xl border-b-[6px] border-indigo-900
+              flex flex-col items-center justify-center p-6 sm:p-8 text-center
+            "
+            >
+              <span className="text-[10px] sm:text-xs font-bold text-indigo-200 uppercase tracking-widest mb-3 sm:mb-4">
+                Jawaban
+              </span>
+              <p className="text-xl sm:text-3xl font-bold leading-relaxed overflow-y-auto max-h-[80%] w-full px-2 custom-scrollbar">
+                {currentCard.a}
+              </p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Navigation */}
-      <div className="flex justify-center items-center gap-10 pb-6 text-lg">
-        <button onClick={prev} className="px-4 py-2 bg-white/20 rounded-lg">
-          ← Prev
+      {/* --- FOOTER CONTROLS (MOBILE FRIENDLY) --- */}
+      <div className="pb-8 pt-2 px-6 flex justify-between items-center max-w-lg mx-auto w-full gap-4">
+        {/* Tombol Previous Besar */}
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            prev();
+          }}
+          className="flex-1 py-4 rounded-2xl bg-white/10 hover:bg-white/20 active:scale-95 transition flex justify-center"
+        >
+          <svg
+            className="w-8 h-8"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M15 19l-7-7 7-7"
+            />
+          </svg>
         </button>
-        <button onClick={flip} className="px-4 py-2 bg-white/20 rounded-lg">
-          Flip
+
+        {/* Tombol Flip (Opsional di Mobile, tapi bagus ada) */}
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            flip();
+          }}
+          className="flex-[2] py-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 transition font-bold text-lg shadow-lg shadow-indigo-500/30"
+        >
+          {isFlipped ? "Tutup" : "Lihat"}
         </button>
-        <button onClick={next} className="px-4 py-2 bg-white/20 rounded-lg">
-          Next →
+
+        {/* Tombol Next Besar */}
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            next();
+          }}
+          className="flex-1 py-4 rounded-2xl bg-white/10 hover:bg-white/20 active:scale-95 transition flex justify-center"
+        >
+          <svg
+            className="w-8 h-8"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M9 5l7 7-7 7"
+            />
+          </svg>
         </button>
       </div>
+
+      {/* --- CSS --- */}
+      <style>{`
+        .perspective-1000 { perspective: 1000px; }
+        .transform-style-3d { transform-style: preserve-3d; }
+        .backface-hidden { backface-visibility: hidden; }
+        .rotate-y-180 { transform: rotateY(180deg); }
+        
+        @keyframes fadeIn {
+          from { opacity: 0; transform: scale(0.98); }
+          to { opacity: 1; transform: scale(1); }
+        }
+        .animate-fadeIn { animation: fadeIn 0.2s ease-out; }
+        
+        /* Scrollbar tipis untuk teks panjang di HP */
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.2); border-radius: 4px; }
+      `}</style>
     </div>
   );
 }

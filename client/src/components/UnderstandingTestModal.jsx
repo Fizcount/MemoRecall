@@ -1,7 +1,7 @@
 // src/components/UnderstandingTestModal.jsx
-import { useState } from "react";
-import { generateAI } from "../services/aiService"; // ✅ TAMBAH INI
-import { aiQueue } from "../utils/aiQueue"; // ✅ PAKAI QUEUE (KONSISTEN)
+import { useState, useRef } from "react";
+import { generateAI } from "../services/aiService";
+import { aiQueue } from "../utils/aiQueue";
 
 export default function UnderstandingTestModal({
   open,
@@ -9,141 +9,420 @@ export default function UnderstandingTestModal({
   noteText,
   onSaved,
 }) {
+  // Step 0: Input Penjelasan, Step 1: Hasil Evaluasi
+  const [step, setStep] = useState(0);
   const [answer, setAnswer] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
+  const [isListening, setIsListening] = useState(false);
+
+  const inputRef = useRef(null);
 
   if (!open) return null;
 
-  const submit = async () => {
-    if (!answer.trim()) {
-      alert("Tulis penjelasan dulu ya kak.");
+  /* ================= 1. VOICE INPUT ================= */
+  const toggleListening = () => {
+    const SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert("Browser tidak mendukung input suara.");
       return;
     }
 
+    if (isListening) {
+      setIsListening(false);
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = "id-ID";
+    recognition.interimResults = false;
+
+    recognition.onstart = () => setIsListening(true);
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      setAnswer((prev) => (prev ? prev + " " + transcript : transcript));
+    };
+
+    recognition.onerror = () => setIsListening(false);
+    recognition.onend = () => setIsListening(false);
+
+    recognition.start();
+  };
+
+  /* ================= 2. SUBMIT EXPLANATION ================= */
+  const submit = async () => {
+    if (!answer.trim()) {
+      alert("Tulis atau ucapkan penjelasanmu dulu ya.");
+      return;
+    }
+
+    setLoading(true);
     try {
-      setLoading(true);
-
       const prompt = `
-Evaluasi penjelasan pengguna tentang materi berikut.
-Nilai pemahaman dalam rentang 0–100%.
-Gunakan bahasa yang sama dengan user.
+        BERTINDAK SEBAGAI: Dosen Penguji.
+        TUGAS: Evaluasi pemahaman siswa berdasarkan penjelasan ulangnya.
 
-Format JSON:
-{
-  "score": number,
-  "strengths": "string",
-  "weaknesses": "string",
-  "advice": "string"
-}
+        MATERI ASLI (Kunci Jawaban): 
+        "${noteText.slice(0, 5000)}"
 
-Materi:
-${noteText}
+        PENJELASAN SISWA: 
+        "${answer}"
 
-Penjelasan pengguna:
-${answer}
-`;
+        INSTRUKSI PENILAIAN:
+        1. Bandingkan penjelasan siswa dengan materi asli.
+        2. Apakah poin-poin penting sudah tercakup?
+        3. Apakah ada miskonsepsi/kesalahan?
+        4. Berikan skor berdasarkan kelengkapan dan akurasi (bukan panjang teks).
 
-      /* ================= CALL AI ================= */
+        OUTPUT JSON MURNI:
+        {
+          "score": number (0-100),
+          "strengths": "Apa saja poin penting yang berhasil dijelaskan dengan benar",
+          "weaknesses": "Poin apa yang terlewat atau salah dipahami",
+          "advice": "Saran spesifik untuk melengkapi pemahaman"
+        }
+      `;
+
       const raw = await aiQueue.enqueue(() =>
-        generateAI({
-          type: "test",
-          prompt,
-        })
+        generateAI({ type: "test", prompt })
       );
 
-      let parsed = null;
-
+      let parsed = { score: 0, strengths: "-", weaknesses: "-", advice: "-" };
       try {
-        parsed = JSON.parse(raw);
-      } catch {
-        const match = raw.match(/\{[\s\S]*\}/m);
-        if (match) parsed = JSON.parse(match[0]);
+        parsed = JSON.parse(raw.replace(/```json|```/g, "").trim());
+      } catch (e) {
+        console.warn("JSON Parse Fail, using fallback", e);
       }
 
-      if (!parsed) {
-        alert("AI tidak mengirim format JSON valid.");
-        setLoading(false);
-        return;
-      }
+      setResult(parsed);
+      setStep(1); // Pindah ke halaman hasil
 
-      // --- FIX: selalu kirimkan result lengkap ---
-      const safeResult = {
-        score: parsed.score ?? 0,
-        strengths: parsed.strengths ?? "",
-        weaknesses: parsed.weaknesses ?? "",
-        advice: parsed.advice ?? "",
-      };
-
-      setResult(safeResult);
-      setLoading(false);
-
-      // Kirim result ke NoteDetail
-      if (typeof onSaved === "function") {
-        onSaved(safeResult);
-      }
-    } catch (err) {
-      console.error(err);
-      alert("Gagal terhubung ke AI.");
+      if (onSaved) onSaved(parsed);
+    } catch {
+      alert("Gagal menilai jawaban. Coba lagi.");
+    } finally {
       setLoading(false);
     }
   };
 
+  /* ================= RENDER ================= */
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
-        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
         onClick={onClose}
       />
 
-      <div className="relative z-10 bg-white w-full max-w-2xl rounded-xl p-6 shadow-xl animate-fadeIn">
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="text-xl font-semibold">Tes Pemahaman</h3>
-          <button onClick={onClose} className="text-gray-600 text-lg">
-            ✕
-          </button>
-        </div>
-
-        <p className="text-gray-700 mb-2">
-          Jelaskan kembali materi ini dengan bahasamu sendiri.
-        </p>
-
-        <textarea
-          className="w-full h-40 border rounded p-3 text-gray-800 focus:ring focus:ring-indigo-300"
-          value={answer}
-          onChange={(e) => setAnswer(e.target.value)}
-          placeholder="Tulis penjelasan kamu..."
-        />
-
-        <div className="flex justify-end mt-4">
+      <div className="relative z-10 bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-scaleIn">
+        {/* HEADER */}
+        <div className="px-6 py-4 border-b flex justify-between items-center bg-gray-50">
+          <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+            <BrainIcon /> Tes Pemahaman Mandiri
+          </h3>
           <button
-            onClick={submit}
-            disabled={loading}
-            className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 active:scale-95 transition disabled:opacity-50"
+            onClick={onClose}
+            className="text-gray-400 hover:text-gray-600 transition"
           >
-            {loading ? "Menilai..." : "Kirim"}
+            <CloseIcon />
           </button>
         </div>
 
-        {result && (
-          <div className="mt-6 bg-gray-100 p-4 rounded-lg">
-            <h4 className="font-semibold mb-2">Hasil Evaluasi</h4>
+        {/* CONTENT */}
+        <div className="p-6 overflow-y-auto custom-scrollbar">
+          {/* STEP 0: INPUT PENJELASAN */}
+          {step === 0 && (
+            <div className="space-y-4">
+              <div className="bg-indigo-50 border border-indigo-100 p-4 rounded-xl text-sm text-indigo-900 leading-relaxed">
+                <strong>Tantangan:</strong> Jelaskan kembali seluruh materi ini
+                dengan bahasamu sendiri seolah-olah kamu sedang mengajari orang
+                lain. Jangan melihat catatan!
+              </div>
 
-            <p>
-              <strong>Score:</strong> {result.score}%
-            </p>
-            <p className="mt-2">
-              <strong>Strengths:</strong> {result.strengths}
-            </p>
-            <p className="mt-2">
-              <strong>Weaknesses:</strong> {result.weaknesses}
-            </p>
-            <p className="mt-2">
-              <strong>Advice:</strong> {result.advice}
-            </p>
-          </div>
-        )}
+              <div className="relative">
+                <textarea
+                  ref={inputRef}
+                  className="w-full h-48 border border-gray-300 rounded-xl p-4 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none resize-none leading-relaxed"
+                  value={answer}
+                  onChange={(e) => setAnswer(e.target.value)}
+                  placeholder="Mulai jelaskan di sini... (Klik tombol mikrofon untuk bicara)"
+                  disabled={loading}
+                  autoFocus
+                />
+
+                {/* MIC BUTTON (Floating inside textarea) */}
+                <button
+                  onClick={toggleListening}
+                  className={`
+                    absolute bottom-3 right-3 p-2.5 rounded-full transition-all shadow-sm flex items-center justify-center
+                    ${
+                      isListening
+                        ? "bg-red-500 text-white animate-pulse shadow-red-200 ring-4 ring-red-100"
+                        : "bg-gray-100 text-gray-500 hover:bg-indigo-100 hover:text-indigo-600"
+                    }
+                  `}
+                  title="Gunakan Suara"
+                >
+                  {isListening ? <MicActiveIcon /> : <MicIcon />}
+                </button>
+              </div>
+
+              <div className="flex justify-end pt-2">
+                <button
+                  onClick={submit}
+                  disabled={loading || !answer.trim()}
+                  className="
+                    w-full sm:w-auto px-6 py-3 bg-indigo-600 text-white rounded-xl font-bold 
+                    shadow-lg shadow-indigo-200 hover:bg-indigo-700 active:scale-95 
+                    transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2
+                  "
+                >
+                  {loading ? (
+                    <>
+                      <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                      Sedang Menganalisis...
+                    </>
+                  ) : (
+                    <>
+                      Nilai Pemahamanku <SendIcon />
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 1: HASIL EVALUASI */}
+          {step === 1 && result && (
+            <div className="space-y-6 text-center animate-fadeIn">
+              {/* SCORE CIRCLE */}
+              <div className="relative w-32 h-32 mx-auto flex items-center justify-center">
+                <svg className="w-full h-full transform -rotate-90">
+                  <circle
+                    cx="64"
+                    cy="64"
+                    r="60"
+                    stroke="#f3f4f6"
+                    strokeWidth="8"
+                    fill="none"
+                  />
+                  <circle
+                    cx="64"
+                    cy="64"
+                    r="60"
+                    stroke={getScoreColor(result.score)}
+                    strokeWidth="8"
+                    fill="none"
+                    strokeDasharray="377"
+                    strokeDashoffset={377 - (377 * result.score) / 100}
+                    className="transition-all duration-1000 ease-out"
+                  />
+                </svg>
+                <div className="absolute flex flex-col items-center">
+                  <span className="text-3xl font-bold text-gray-800">
+                    {result.score}
+                  </span>
+                  <span className="text-xs text-gray-400 font-bold uppercase tracking-widest">
+                    Skor
+                  </span>
+                </div>
+              </div>
+
+              {/* FEEDBACK CARDS */}
+              <div className="grid gap-3 text-left">
+                <FeedbackBox
+                  title="Poin Yang Benar"
+                  icon={<CheckCircleIcon />}
+                  content={result.strengths}
+                  color="green"
+                />
+                <FeedbackBox
+                  title="Yang Terlewat / Salah"
+                  icon={<XCircleIcon />}
+                  content={result.weaknesses}
+                  color="red"
+                />
+                <FeedbackBox
+                  title="Saran Perbaikan"
+                  icon={<LightbulbIcon />}
+                  content={result.advice}
+                  color="blue"
+                />
+              </div>
+
+              <button
+                onClick={onClose}
+                className="w-full py-3 bg-gray-100 text-gray-700 font-bold rounded-xl hover:bg-gray-200 transition"
+              >
+                Selesai & Tutup
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
 }
+
+/* ================= HELPERS ================= */
+
+function FeedbackBox({ title, content, color, icon }) {
+  const styles = {
+    green: "bg-emerald-50 border-emerald-100 text-emerald-900",
+    red: "bg-rose-50 border-rose-100 text-rose-900",
+    blue: "bg-blue-50 border-blue-100 text-blue-900",
+  };
+
+  const iconColors = {
+    green: "text-emerald-600",
+    red: "text-rose-600",
+    blue: "text-blue-600",
+  };
+
+  return (
+    <div
+      className={`p-4 rounded-xl border ${styles[color]} flex gap-3 shadow-sm`}
+    >
+      <div className={`mt-0.5 ${iconColors[color]}`}>{icon}</div>
+      <div>
+        <h4 className="font-bold text-xs uppercase mb-1 opacity-70">{title}</h4>
+        <p className="text-sm leading-relaxed">{content}</p>
+      </div>
+    </div>
+  );
+}
+
+function getScoreColor(s) {
+  if (s >= 80) return "#10b981"; // Emerald
+  if (s >= 50) return "#f59e0b"; // Amber
+  return "#ef4444"; // Rose
+}
+
+/* ================= ICONS (SVG) ================= */
+const BrainIcon = () => (
+  <svg
+    className="w-5 h-5 text-indigo-600"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
+    />
+  </svg>
+);
+const CloseIcon = () => (
+  <svg
+    className="w-6 h-6"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M6 18L18 6M6 6l12 12"
+    />
+  </svg>
+);
+const MicIcon = () => (
+  <svg
+    className="w-5 h-5"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"
+    />
+  </svg>
+);
+const MicActiveIcon = () => (
+  <svg
+    className="w-5 h-5"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"
+    />
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M12 18v3"
+    />
+  </svg>
+);
+const SendIcon = () => (
+  <svg
+    className="w-4 h-4"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M14 5l7 7m0 0l-7 7m7-7H3"
+    />
+  </svg>
+);
+const CheckCircleIcon = () => (
+  <svg
+    className="w-5 h-5"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+    />
+  </svg>
+);
+const XCircleIcon = () => (
+  <svg
+    className="w-5 h-5"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
+    />
+  </svg>
+);
+const LightbulbIcon = () => (
+  <svg
+    className="w-5 h-5"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M13 10V3L4 14h7v7l9-11h-7z"
+    />
+  </svg>
+);

@@ -1,81 +1,171 @@
-import { useRef, useState } from "react";
+// src/components/SmartNoteInput.jsx
+import { useState, useRef } from "react";
 
-export default function SmartNoteInput({ value, onChange }) {
-  const fileRef = useRef(null);
-  const [listening, setListening] = useState(false);
+export default function SmartNoteInput({
+  value,
+  onChange,
+  placeholder,
+  className,
+}) {
+  const [isListening, setIsListening] = useState(false);
+  const textareaRef = useRef(null);
 
-  /* ================= FILE UPLOAD ================= */
-  const handleFile = (file) => {
-    if (!file) return;
+  /* ================= VOICE INPUT HANDLER ================= */
+  const toggleListening = () => {
+    const SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      onChange(e.target.result);
-    };
-    reader.readAsText(file);
-  };
-
-  /* ================= VOICE INPUT ================= */
-  const startVoice = () => {
-    if (!("webkitSpeechRecognition" in window)) {
-      alert("Voice input tidak didukung di browser ini.");
+    if (!SpeechRecognition) {
+      alert("Browser tidak mendukung input suara. Gunakan Chrome/Edge.");
       return;
     }
 
-    const recognition = new window.webkitSpeechRecognition();
+    if (isListening) {
+      setIsListening(false);
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
     recognition.lang = "id-ID";
-    recognition.continuous = false;
     recognition.interimResults = false;
 
-    recognition.onstart = () => setListening(true);
-    recognition.onend = () => setListening(false);
+    recognition.onstart = () => setIsListening(true);
 
-    recognition.onresult = (e) => {
-      const transcript = e.results[0][0].transcript;
-      onChange(value + (value ? "\n" : "") + transcript);
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      // Tambahkan spasi jika sudah ada teks
+      const newValue = value ? value + " " + transcript : transcript;
+      onChange(newValue);
     };
+
+    recognition.onerror = () => setIsListening(false);
+    recognition.onend = () => setIsListening(false);
 
     recognition.start();
   };
 
+  /* ================= PASTE HANDLER ================= */
+  const handlePaste = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text) {
+        const newValue = value ? value + "\n" + text : text;
+        onChange(newValue);
+        // Fokus balik ke textarea
+        if (textareaRef.current) textareaRef.current.focus();
+      }
+    } catch (err) {
+      console.error("Gagal paste:", err);
+      alert("Gagal membaca clipboard. Pastikan izin diberikan.");
+    }
+  };
+
   return (
-    <div className="border rounded-xl p-4 bg-gray-50">
-      {/* TEXT AREA */}
+    <div className={`relative group ${className}`}>
       <textarea
+        ref={textareaRef}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Masukkan catatan di sini atau upload file…"
-        className="w-full h-48 resize-none bg-transparent outline-none text-sm"
+        placeholder={placeholder || "Tulis catatan..."}
+        className="
+          w-full min-h-[300px] p-5 pb-16
+          bg-white/50 border border-white/60 rounded-2xl
+          text-gray-800 text-sm leading-relaxed
+          placeholder-gray-400
+          focus:ring-2 focus:ring-indigo-200 focus:bg-white/80 focus:border-indigo-300
+          outline-none resize-none transition-all shadow-inner custom-scrollbar
+        "
       />
 
-      {/* ACTIONS */}
-      <div className="flex gap-2 mt-3 flex-wrap">
+      {/* --- TOOLBAR BUTTONS (Floating Bottom Right) --- */}
+      <div className="absolute bottom-4 right-4 flex items-center gap-2">
+        {/* Tombol Paste */}
         <button
-          onClick={() => navigator.clipboard.readText().then(onChange)}
-          className="px-3 py-1.5 rounded-lg bg-white border text-sm hover:bg-gray-100"
+          onClick={handlePaste}
+          className="
+            p-2.5 rounded-xl
+            bg-white border border-gray-200 text-gray-500
+            hover:text-indigo-600 hover:border-indigo-200 hover:bg-indigo-50
+            transition-all shadow-sm active:scale-95
+          "
+          title="Tempel dari Clipboard"
         >
-          📋 Paste Text
+          <ClipboardIcon />
         </button>
 
+        {/* Tombol Voice */}
         <button
-          onClick={startVoice}
-          className={`px-3 py-1.5 rounded-lg border text-sm ${
-            listening
-              ? "bg-red-100 text-red-700"
-              : "bg-white hover:bg-gray-100"
-          }`}
+          onClick={toggleListening}
+          className={`
+            p-2.5 rounded-xl flex items-center gap-2
+            transition-all shadow-sm active:scale-95
+            ${
+              isListening
+                ? "bg-red-500 border-red-500 text-white animate-pulse shadow-red-200 ring-2 ring-red-100"
+                : "bg-white border border-gray-200 text-gray-500 hover:text-red-500 hover:border-red-200 hover:bg-red-50"
+            }
+          `}
+          title="Input Suara"
         >
-          🎙️ {listening ? "Mendengarkan…" : "Voice"}
+          {isListening ? <MicActiveIcon /> : <MicIcon />}
         </button>
-
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".txt,.md"
-          hidden
-          onChange={(e) => handleFile(e.target.files[0])}
-        />
       </div>
     </div>
   );
 }
+
+/* ================= ICONS (SVG) ================= */
+
+const ClipboardIcon = () => (
+  <svg
+    className="w-5 h-5"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
+    />
+  </svg>
+);
+
+const MicIcon = () => (
+  <svg
+    className="w-5 h-5"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"
+    />
+  </svg>
+);
+
+const MicActiveIcon = () => (
+  <svg
+    className="w-5 h-5"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"
+    />
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M12 18v3"
+    />
+  </svg>
+);

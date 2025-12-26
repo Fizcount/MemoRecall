@@ -82,7 +82,7 @@ export default function Notes() {
       {/* ================= HEADER & TOOLBAR ================= */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
         <div>
-          {/* JUDUL HALAMAN: Diperkecil jadi text-2xl */}
+          {/* JUDUL HALAMAN */}
           <h2 className="text-2xl font-bold text-gray-800 tracking-tight">
             Catatan Saya
           </h2>
@@ -205,7 +205,7 @@ export default function Notes() {
         fetchNotes={fetchNotes}
       />
 
-      {/* GLASSY DELETE CONFIRMATION MODAL */}
+      {/* DELETE CONFIRMATION MODAL */}
       {deleteId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/20 backdrop-blur-[2px] transition-opacity">
           <div
@@ -244,7 +244,7 @@ export default function Notes() {
   );
 }
 
-/* ================= SUB-COMPONENTS (GLASS THEME - SMALLER FONTS) ================= */
+/* ================= SUB-COMPONENTS ================= */
 
 function NoteCard({ note, onClick, onDelete }) {
   const dateStr = note.createdAt
@@ -282,15 +282,17 @@ function NoteCard({ note, onClick, onDelete }) {
             </span>
           </div>
 
+          {/* ✅ TOMBOL HAPUS (FIXED RESPONSIVE) */}
           <button
             onClick={(e) => {
               e.stopPropagation();
               onDelete();
             }}
             className="
-              text-gray-300 hover:text-red-500
-              p-1.5 rounded-full hover:bg-red-50
-              transition-all duration-200 opacity-0 group-hover:opacity-100
+              p-1.5 rounded-full 
+              text-gray-400 hover:text-red-500 hover:bg-red-50
+              transition-all duration-200 
+              opacity-100 sm:opacity-0 sm:group-hover:opacity-100
               focus:opacity-100
             "
             title="Hapus"
@@ -311,12 +313,12 @@ function NoteCard({ note, onClick, onDelete }) {
           </button>
         </div>
 
-        {/* JUDUL KARTU: Diperkecil jadi text-base font-semibold */}
+        {/* JUDUL KARTU */}
         <h3 className="text-base font-semibold text-gray-800 mb-1 line-clamp-1 leading-snug group-hover:text-indigo-700 transition-colors">
           {note.text.split("\n")[0].substring(0, 40) || "Catatan Tanpa Judul"}
         </h3>
 
-        {/* ISI KARTU: Text-xs atau text-sm yang tipis */}
+        {/* ISI KARTU */}
         <p className="text-xs text-gray-500 line-clamp-3 leading-relaxed">
           {note.text}
         </p>

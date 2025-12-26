@@ -17,7 +17,6 @@ export default function About() {
         </div>
 
         <div>
-          {/* FONT SIZE DIKECILKAN (dari 4xl/5xl ke 3xl/4xl) */}
           <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight mb-2">
             Tentang{" "}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-purple-600">
@@ -30,52 +29,46 @@ export default function About() {
         </div>
       </section>
 
-      {/* ================= 2. THE MISSION & CURVE ================= */}
+      {/* ================= 2. THE PROBLEM (FORGETTING CURVE) ================= */}
       <section className="bg-white/70 backdrop-blur-2xl border border-white/60 rounded-[2rem] p-6 sm:p-8 shadow-xl overflow-hidden relative">
         <div className="grid lg:grid-cols-2 gap-8 items-center relative z-10">
-          {/* Teks Misi */}
           <div className="space-y-4">
             <div>
               <h2 className="text-xl font-bold text-gray-800 flex items-center gap-2">
                 <span className="w-8 h-1 bg-indigo-500 rounded-full"></span>
-                Latar Belakang
+                Masalah: Kita Mudah Lupa
               </h2>
             </div>
-            {/* FONT SIZE DIKECILKAN (dari lg ke base) */}
             <p className="text-gray-600 leading-relaxed text-base">
               Otak manusia didesain untuk melupakan hal-hal yang dianggap tidak
               penting. Tanpa pengulangan, hampir <b>70% informasi baru</b> akan
               hilang dalam 24 jam pertama.
             </p>
             <p className="text-gray-600 leading-relaxed text-base">
-              Saya membangun <b>MemoRecall</b> sebagai solusi personal untuk
-              melawan lupa. Aplikasi ini bukan sekadar catatan digital,
-              melainkan alat bantu belajar yang menggabungkan{" "}
-              <b>AI (Artificial Intelligence)</b> dengan metode ilmiah{" "}
-              <i>Spaced Repetition</i> untuk menjaga ingatan tetap tajam.
+              Saya membangun <b>MemoRecall</b> dengan pondasi ilmiah{" "}
+              <i>Spaced Repetition</i> untuk melawan kurva lupa ini secara
+              otomatis.
             </p>
           </div>
 
-          {/* Ilustrasi Forgetting Curve (AKURAT & DIPERBAIKI) */}
           <div className="bg-white/50 rounded-2xl p-4 border border-indigo-50 shadow-inner">
             <div className="mb-3 text-center">
               <span className="text-[10px] font-bold tracking-widest text-indigo-400 uppercase">
-                The Ebbinghaus Forgetting Curve (Spaced Repetition)
+                The Ebbinghaus Forgetting Curve
               </span>
             </div>
-
             <div className="relative w-full aspect-[16/9]">
               <svg
                 viewBox="0 0 700 350"
                 className="w-full h-full overflow-visible font-sans"
               >
-                {/* Grid Lines & Y-Axis Labels */}
+                {/* Grid & Curves (Sama seperti sebelumnya) */}
                 <g stroke="#e5e7eb" strokeWidth="1" strokeDasharray="4 4">
-                  <line x1="50" y1="20" x2="680" y2="20" /> {/* 100% */}
-                  <line x1="50" y1="90" x2="680" y2="90" /> {/* 90% */}
-                  <line x1="50" y1="160" x2="680" y2="160" /> {/* 80% */}
-                  <line x1="50" y1="230" x2="680" y2="230" /> {/* 70% */}
-                  <line x1="50" y1="300" x2="680" y2="300" /> {/* 60% */}
+                  <line x1="50" y1="20" x2="680" y2="20" />
+                  <line x1="50" y1="90" x2="680" y2="90" />
+                  <line x1="50" y1="160" x2="680" y2="160" />
+                  <line x1="50" y1="230" x2="680" y2="230" />
+                  <line x1="50" y1="300" x2="680" y2="300" />
                 </g>
                 <g
                   fontSize="12"
@@ -86,87 +79,19 @@ export default function About() {
                   <text x="45" y="25">
                     100%
                   </text>
-                  <text x="45" y="95">
-                    90%
-                  </text>
                   <text x="45" y="165">
-                    80%
-                  </text>
-                  <text x="45" y="235">
-                    70%
+                    50%
                   </text>
                   <text x="45" y="305">
-                    60%
+                    0%
                   </text>
                 </g>
-
-                {/* X-Axis Labels (Days) */}
-                <g
-                  fontSize="12"
-                  fill="#6b7280"
-                  textAnchor="middle"
-                  fontWeight="500"
-                >
-                  <text x="50" y="325">
-                    0
-                  </text>
-                  <text x="140" y="325">
-                    1
-                  </text>
-                  <text x="320" y="325">
-                    3
-                  </text>
-                  <text x="590" y="325">
-                    6
-                  </text>
-                  <text x="680" y="325">
-                    Days
-                  </text>
-                </g>
-                <line
-                  x1="50"
-                  y1="300"
-                  x2="50"
-                  y2="310"
-                  stroke="#6b7280"
-                  strokeWidth="2"
-                />
-                <line
-                  x1="140"
-                  y1="300"
-                  x2="140"
-                  y2="310"
-                  stroke="#6b7280"
-                  strokeWidth="2"
-                />
-                <line
-                  x1="320"
-                  y1="300"
-                  x2="320"
-                  y2="310"
-                  stroke="#6b7280"
-                  strokeWidth="2"
-                />
-                <line
-                  x1="590"
-                  y1="300"
-                  x2="590"
-                  y2="310"
-                  stroke="#6b7280"
-                  strokeWidth="2"
-                />
-
-                {/* --- CURVES --- */}
-
-                {/* Curve 1: First Learned (Curam) */}
                 <path
                   d="M 50,20 Q 95,140 140,160"
                   fill="none"
                   stroke="#ef4444"
                   strokeWidth="3"
                 />
-
-                {/* Review 1 Jump & Curve (Lebih Landai) */}
                 <line
                   x1="140"
                   y1="160"
@@ -183,8 +108,6 @@ export default function About() {
                   stroke="#10b981"
                   strokeWidth="3"
                 />
-
-                {/* Review 2 Jump & Curve (Sangat Landai) */}
                 <line
                   x1="320"
                   y1="160"
@@ -201,8 +124,6 @@ export default function About() {
                   stroke="#10b981"
                   strokeWidth="3"
                 />
-
-                {/* Review 3 Jump & Curve (Hampir Datar) */}
                 <line
                   x1="590"
                   y1="160"
@@ -219,54 +140,7 @@ export default function About() {
                   stroke="#10b981"
                   strokeWidth="3"
                 />
-
-                {/* Points & Labels */}
                 <circle cx="50" cy="20" r="4" fill="#ef4444" />
-                <text
-                  x="50"
-                  y="10"
-                  fontSize="10"
-                  fill="#ef4444"
-                  textAnchor="middle"
-                  fontWeight="bold"
-                >
-                  FIRST LEARNED
-                </text>
-
-                <g fill="#10b981">
-                  <circle cx="140" cy="20" r="4" />
-                  <circle cx="320" cy="20" r="4" />
-                  <circle cx="590" cy="20" r="4" />
-                  <text
-                    x="140"
-                    y="10"
-                    fontSize="10"
-                    textAnchor="middle"
-                    fontWeight="bold"
-                  >
-                    REVIEWED
-                  </text>
-                  <text
-                    x="320"
-                    y="10"
-                    fontSize="10"
-                    textAnchor="middle"
-                    fontWeight="bold"
-                  >
-                    REVIEWED
-                  </text>
-                  <text
-                    x="590"
-                    y="10"
-                    fontSize="10"
-                    textAnchor="middle"
-                    fontWeight="bold"
-                  >
-                    REVIEWED
-                  </text>
-                </g>
-
-                {/* Arrow Marker Definition */}
                 <defs>
                   <marker
                     id="arrow"
@@ -282,17 +156,94 @@ export default function About() {
                 </defs>
               </svg>
             </div>
-            <p className="text-center text-[10px] text-gray-500 mt-3 italic">
-              Ilustrasi: Pengulangan berkala (Review) mengembalikan ingatan ke
-              100% dan memperlambat proses lupa.
-            </p>
           </div>
         </div>
       </section>
 
-      {/* ================= 3. DESIGN PHILOSOPHY ================= */}
+      {/* ================= 3. THE SOLUTION (RETRIEVAL PRACTICE) ================= */}
+      <section className="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-[2rem] p-8 border border-white/50 shadow-lg relative overflow-hidden">
+        {/* Decor */}
+        <div className="absolute top-0 right-0 w-64 h-64 bg-white/40 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
+
+        <div className="relative z-10 grid md:grid-cols-2 gap-8 items-center">
+          <div className="order-2 md:order-1 flex justify-center">
+            <div className="w-40 h-40 bg-white rounded-full flex items-center justify-center shadow-md relative">
+              <div className="absolute inset-0 bg-indigo-100 rounded-full animate-ping opacity-20"></div>
+              <BrainCircuitIcon />
+            </div>
+          </div>
+
+          <div className="order-1 md:order-2 space-y-4">
+            <div>
+              <h2 className="text-xl font-bold text-gray-800 flex items-center gap-2">
+                <span className="w-8 h-1 bg-purple-500 rounded-full"></span>
+                Solusi: Retrieval Practice
+              </h2>
+            </div>
+            <p className="text-gray-700 leading-relaxed font-medium">
+              "Membaca ulang adalah aktivitas pasif. Menguji diri sendiri adalah
+              aktivitas aktif."
+            </p>
+            <p className="text-gray-600 leading-relaxed text-sm">
+              MemoRecall menggunakan 3 metode <b>Retrieval Practice</b> yang
+              berbeda sesuai kebutuhan belajar Anda:
+            </p>
+
+            <ul className="space-y-4 mt-3">
+              {/* Flashcard */}
+              <li className="flex items-start gap-3">
+                <span className="mt-1 p-1 bg-orange-100 text-orange-600 rounded-full">
+                  <LayersIcon />
+                </span>
+                <div>
+                  <span className="text-sm font-bold text-gray-800 block">
+                    Flashcard (Active Recall)
+                  </span>
+                  <span className="text-xs text-gray-600 leading-snug">
+                    Fokus pada <b>Hafalan & Fakta</b>. Efektif untuk mengingat
+                    istilah, rumus, atau definisi singkat secara cepat.
+                  </span>
+                </div>
+              </li>
+
+              {/* AI Quiz / Tes Pemahaman */}
+              <li className="flex items-start gap-3">
+                <span className="mt-1 p-1 bg-green-100 text-green-600 rounded-full">
+                  <CheckCircleIcon />
+                </span>
+                <div>
+                  <span className="text-sm font-bold text-gray-800 block">
+                    Tes Pemahaman (Deep Comprehension)
+                  </span>
+                  <span className="text-xs text-gray-600 leading-snug">
+                    Fokus pada <b>Konsep & Logika</b>. AI menguji seberapa dalam
+                    Anda mengerti materi, bukan sekadar menghafal teks.
+                  </span>
+                </div>
+              </li>
+
+              {/* Feynman */}
+              <li className="flex items-start gap-3">
+                <span className="mt-1 p-1 bg-purple-100 text-purple-600 rounded-full">
+                  <ChatBubbleIcon />
+                </span>
+                <div>
+                  <span className="text-sm font-bold text-gray-800 block">
+                    Feynman Technique
+                  </span>
+                  <span className="text-xs text-gray-600 leading-snug">
+                    Fokus pada <b>Simplifikasi</b>. Menjelaskan ulang materi
+                    dengan bahasa sendiri untuk menemukan celah pemahaman.
+                  </span>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= 4. PHILOSOPHY ================= */}
       <section>
-        {/* FONT SIZE DIKECILKAN */}
         <h2 className="text-xl font-bold text-gray-800 mb-6 text-center">
           Filosofi di Balik Logo
         </h2>
@@ -315,33 +266,19 @@ export default function About() {
         </div>
       </section>
 
-      {/* ================= 4. TECH STACK (UPDATED) ================= */}
+      {/* ================= 5. TECH STACK (SVG ICONS) ================= */}
       <section className="bg-gradient-to-r from-slate-900 to-indigo-900 rounded-[2rem] p-8 text-white shadow-2xl relative overflow-hidden">
-        {/* Background Decor */}
-        <div className="absolute top-0 left-0 w-full h-full opacity-20">
-          <svg
-            className="w-full h-full"
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-          >
-            <path d="M0 100 C 20 0 50 0 100 100 Z" fill="url(#grad-bg)" />
-          </svg>
-        </div>
-
         <div className="relative z-10 text-center">
-          {/* FONT SIZE DIKECILKAN */}
           <h2 className="text-lg font-semibold mb-6 uppercase tracking-widest text-indigo-200">
             Teknologi di Balik Layar
           </h2>
-
           <div className="flex flex-wrap justify-center gap-3 mb-10 max-w-2xl mx-auto">
-            <TechBadge label="React.js" icon="⚛️" />
-            <TechBadge label="Vite" icon="⚡" />
-            <TechBadge label="Tailwind CSS" icon="🎨" />
-            <TechBadge label="Firebase Auth & DB" icon="🔥" />
-            <TechBadge label="OpenRouter API" icon="🔌" />
-            <TechBadge label="Xiaomi Mimo AI" icon="🤖" />
-            <TechBadge label="Recharts" icon="📊" />
+            <TechBadge label="React.js" icon={<ReactIcon />} />
+            <TechBadge label="Vite" icon={<ViteIcon />} />
+            <TechBadge label="Tailwind CSS" icon={<TailwindIcon />} />
+            <TechBadge label="Firebase" icon={<FirebaseIcon />} />
+            <TechBadge label="OpenRouter API" icon={<ApiIcon />} />
+            <TechBadge label="Recharts" icon={<ChartIcon />} />
           </div>
 
           <div className="border-t border-white/10 pt-6 max-w-lg mx-auto">
@@ -384,7 +321,6 @@ function PhilosophyCard({ icon, title, desc }) {
       <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center text-indigo-600 shadow-sm mb-4 group-hover:bg-indigo-600 group-hover:text-white transition-colors duration-300">
         {icon}
       </div>
-      {/* FONT SIZE DIKECILKAN */}
       <h3 className="text-lg font-bold text-gray-800 mb-2">{title}</h3>
       <p className="text-sm text-gray-600 leading-relaxed">{desc}</p>
     </div>
@@ -394,7 +330,8 @@ function PhilosophyCard({ icon, title, desc }) {
 function TechBadge({ label, icon }) {
   return (
     <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 backdrop-blur-sm text-xs font-medium text-gray-200 hover:bg-white/10 hover:border-white/30 transition cursor-default select-none">
-      <span>{icon}</span> {label}
+      <span className="w-4 h-4 flex items-center justify-center">{icon}</span>{" "}
+      {label}
     </span>
   );
 }
@@ -414,6 +351,68 @@ function SocialLink({ href, icon, label }) {
 }
 
 /* ================= ICONS (SVG) ================= */
+
+// --- General Icons ---
+const BrainCircuitIcon = () => (
+  <svg
+    className="w-20 h-20 text-indigo-500"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={1.5}
+      d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
+    />
+  </svg>
+);
+const LayersIcon = () => (
+  <svg
+    className="w-3 h-3"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+    />
+  </svg>
+);
+const CheckCircleIcon = () => (
+  <svg
+    className="w-3 h-3"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+    />
+  </svg>
+);
+const ChatBubbleIcon = () => (
+  <svg
+    className="w-3 h-3"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
+    />
+  </svg>
+);
 const CubeIcon = () => (
   <svg
     className="w-6 h-6"
@@ -459,6 +458,112 @@ const SparkleIcon = () => (
     />
   </svg>
 );
+
+// --- Tech Stack Icons (Simplified SVGs) ---
+const ReactIcon = () => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    className="w-full h-full"
+  >
+    <circle cx="12" cy="12" r="2" />
+    <path
+      d="M12 2.5c4 0 9 2 9 9.5s-5 9.5-9 9.5-9-2-9-9.5 5-9.5 9-9.5z"
+      transform="rotate(45 12 12)"
+      opacity="0.7"
+    />
+    <path
+      d="M12 2.5c4 0 9 2 9 9.5s-5 9.5-9 9.5-9-2-9-9.5 5-9.5 9-9.5z"
+      transform="rotate(-45 12 12)"
+      opacity="0.7"
+    />
+    <path
+      d="M12 2.5c4 0 9 2 9 9.5s-5 9.5-9 9.5-9-2-9-9.5 5-9.5 9-9.5z"
+      opacity="0.7"
+    />
+  </svg>
+);
+const ViteIcon = () => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    className="w-full h-full"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M13 10V3L4 14h7v7l9-11h-7z"
+    />
+  </svg>
+);
+const TailwindIcon = () => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    className="w-full h-full"
+  >
+    <path d="M3.5 12.5c2-4 6-3 7 0 2 4 7 2 8-2" />
+    <path d="M3.5 16.5c2-4 6-3 7 0 2 4 7 2 8-2" />
+  </svg>
+);
+const FirebaseIcon = () => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    className="w-full h-full"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"
+    />
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M9.879 16.121A3 3 0 1012.015 11L11 14H9c0 .768.293 1.536.879 2.121z"
+    />
+  </svg>
+);
+const ApiIcon = () => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    className="w-full h-full"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+    />
+  </svg>
+);
+const ChartIcon = () => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    className="w-full h-full"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
+    />
+  </svg>
+);
+
+// --- Social Icons ---
 const GithubIcon = () => (
   <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
     <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
