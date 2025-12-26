@@ -1,13 +1,9 @@
-<svg width="48" height="48" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <!-- Outer Brain Circle -->
-  <circle cx="60" cy="60" r="40" stroke="#4F46E5" stroke-width="8"/>
-  
-  <!-- AI Orbit -->
-  <ellipse cx="60" cy="60" rx="55" ry="22" 
-           stroke="#4F46E5" 
-           stroke-width="6" 
-           opacity="0.5"/>
-  
-  <!-- Node -->
-  <circle cx="78" cy="60" r="8" fill="#4F46E5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="grad2" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#0ea5e9;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#0369a1;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <path fill="url(#grad2)" d="M 40 50 L 70 50 L 100 100 L 130 50 L 160 50 L 160 130 C 160 155 135 165 120 150 C 105 135 95 135 80 150 C 65 165 40 155 40 130 L 40 50 Z M 70 80 L 70 130 C 70 135 80 140 90 130 C 95 125 105 125 110 130 C 120 140 130 135 130 130 L 130 80 L 100 130 L 70 80 Z"/>
 </svg>

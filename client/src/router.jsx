@@ -6,6 +6,7 @@ import Notes from "./pages/Notes";
 import NoteDetail from "./pages/NoteDetail";
 import Login from "./pages/login";
 import ProtectedRoute from "./components/ProtectedRoute";
+import About from "./pages/About"; // Sesuaikan path jika perlu
 
 const router = createBrowserRouter([
   {
@@ -33,6 +34,14 @@ const router = createBrowserRouter([
     element: (
       <ProtectedRoute>
         <NoteDetail />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/about",
+    element: (
+      <ProtectedRoute>
+        <About />
       </ProtectedRoute>
     ),
   },

@@ -12,7 +12,7 @@ import TeachAIModal from "../components/TeachAIModal";
 
 import { aiQueue } from "../utils/aiQueue";
 import { recordReview } from "../services/notesService";
-import { generateAI } from "../services/aiService"; // ✅ HANYA INI YANG DITAMBAH
+import { generateAI } from "../services/aiService";
 
 const genId = () =>
   Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9);
@@ -53,14 +53,6 @@ export default function NoteDetail() {
   useEffect(() => {
     fetchNote();
   }, [fetchNote]);
-
-  if (!note) {
-    return (
-      <div className="max-w-5xl mx-auto px-3 py-8 text-center text-gray-500">
-        Memuat catatan...
-      </div>
-    );
-  }
 
   /* ================= SAVE EDIT ================= */
   const saveEdit = async () => {
@@ -138,11 +130,11 @@ ${text}
       };
 
       const ref = doc(db, "notes", id);
-      const snap = await getDoc(ref);
-      const old = snap.data();
 
-      const newArr = old.quizzes ? [...old.quizzes, quizObj] : [quizObj];
-      await updateDoc(ref, { quizzes: newArr });
+      // 🔥 OVERWRITE QUIZ (BUKAN APPEND)
+      await updateDoc(ref, {
+        quizzes: [quizObj],
+      });
 
       fetchNote();
       setIsFlashcardOpen(true);
@@ -150,6 +142,7 @@ ${text}
       setLoadingQuiz(false);
     }
   };
+
 
   /* ================= SAVE TEST ================= */
   const handleUnderstandingSaved = async (result) => {
@@ -183,28 +176,34 @@ ${text}
     setIsTestOpen(false);
   };
 
+  if (!note) {
+    return (
+      <div className="flex items-center justify-center min-h-[50vh] text-gray-500 font-medium animate-pulse backdrop-blur-sm">
+        Memuat catatan...
+      </div>
+    );
+  }
+
   /* ================= RENDER ================= */
   return (
-    <div className="max-w-5xl mx-auto px-2 py-3 sm:px-6 sm:py-6">
-      {/* HEADER ACTIONS */}
-      <div className="flex items-center justify-between mb-3">
-        {/* BACK ICON */}
+    <div className="max-w-4xl mx-auto px-4 py-6 sm:px-6">
+      {/* HEADER ACTIONS (Glass Buttons) */}
+      <div className="flex items-center justify-between mb-6">
+        {/* BACK BUTTON */}
         <Link
           to="/notes"
-          aria-label="Kembali"
           className="
-            w-9 h-9 flex items-center justify-center
-            rounded-full
-            bg-white/80 border
-            shadow-sm
-            hover:bg-white
-            active:scale-90
-            transition
+            group flex items-center justify-center w-10 h-10 
+            rounded-full 
+            bg-white/40 backdrop-blur-md border border-white/60
+            text-gray-600 hover:text-gray-900 hover:bg-white/70
+            transition-all duration-200 shadow-sm hover:shadow-md
           "
+          title="Kembali"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
-            className="w-5 h-5 text-gray-700"
+            className="w-5 h-5 group-hover:-translate-x-0.5 transition-transform"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -218,20 +217,22 @@ ${text}
           </svg>
         </Link>
 
-        {/* EDIT + DELETE */}
-        <div className="flex gap-2">
-          {/* EDIT */}
+        {/* EDIT & DELETE ACTIONS */}
+        <div className="flex gap-3">
           <button
             onClick={() => setEditMode(!editMode)}
-            className="
-              w-9 h-9 flex items-center justify-center
-              rounded-full bg-white/80 border shadow-sm
-              hover:bg-white active:scale-90 transition
-            "
+            className={`
+              flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all backdrop-blur-md shadow-sm
+              ${
+                editMode
+                  ? "bg-indigo-100/80 border border-indigo-200 text-indigo-700 hover:bg-indigo-200/80"
+                  : "bg-white/40 border border-white/60 text-gray-700 hover:bg-white/70 hover:text-gray-900"
+              }
+            `}
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
-              className="w-5 h-5 text-gray-700"
+              className="w-4 h-4"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -240,23 +241,26 @@ ${text}
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                d="M16.862 3.487a2.121 2.121 0 013 3L7.125 19.225 3 21l1.775-4.125L16.862 3.487z"
+                d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
               />
             </svg>
+            {editMode ? "Batal Edit" : "Edit"}
           </button>
 
-          {/* DELETE */}
           <button
             onClick={removeNote}
             className="
-              w-9 h-9 flex items-center justify-center
-              rounded-full bg-red-50 border border-red-100
-              hover:bg-red-100 active:scale-90 transition
+              flex items-center justify-center w-10 h-10 
+              rounded-full 
+              bg-white/40 backdrop-blur-md border border-red-200/60
+              text-red-500 hover:bg-red-50/60 hover:border-red-300/60 
+              transition-all shadow-sm hover:shadow-md
             "
+            title="Hapus Catatan"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
-              className="w-5 h-5 text-red-600"
+              className="w-5 h-5"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -265,111 +269,171 @@ ${text}
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                d="M6 7h12M9 7V4h6v3M10 11v6M14 11v6M5 7l1 14h12l1-14"
+                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
               />
             </svg>
           </button>
         </div>
       </div>
 
-      {/* TITLE */}
-      <h2 className="text-lg sm:text-2xl font-semibold mb-3 sm:mb-4">
-        Detail Catatan
-      </h2>
-
-      {/* TOOLBAR */}
-      <div className="sticky top-[64px] z-40 mb-3">
-        <div className="flex gap-2 overflow-x-auto px-2 py-1.5 rounded-lg bg-white border shadow-sm">
+      {/* TOOLBAR (Sticky, Responsive Grid, Glassy) */}
+      <div className="sticky top-[70px] z-30 mb-8">
+        <div
+          className="
+          grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-3 
+          bg-gradient-to-r from-white/60 to-white/30 backdrop-blur-xl
+          border border-white/50 rounded-2xl shadow-lg
+          p-3
+        "
+        >
           <ToolbarBtn
-            label={loadingSummary ? "..." : "AI Summary"}
+            label={loadingSummary ? "Loading..." : "AI Summary"}
+            icon={<SparkleIcon />}
             color="purple"
             onClick={generateSummary}
+            disabled={loadingSummary}
           />
           <ToolbarBtn
-            label={loadingQuiz ? "..." : "AI Quiz"}
+            label={loadingQuiz ? "Loading..." : "AI Quiz"}
+            icon={<QuizIcon />}
             color="blue"
             onClick={() => generateQuiz(5)}
+            disabled={loadingQuiz}
           />
           <ToolbarBtn
-            label="Tes"
+            label="Tes Pemahaman"
+            icon={<CheckIcon />}
             color="green"
             onClick={() => setIsTestOpen(true)}
           />
           <ToolbarBtn
-            label="Ajari"
+            label="Ajari AI"
+            icon={<TeachIcon />}
             color="orange"
             onClick={() => setTeachOpen(true)}
           />
         </div>
       </div>
 
-      {/* CONTENT */}
-      <div className="bg-white rounded-lg sm:rounded-xl p-3 sm:p-6 shadow">
-        {editMode ? (
-          <>
-            <textarea
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              className="w-full h-36 border rounded-md p-2 text-sm"
-            />
-            <div className="flex justify-end mt-2">
-              <button
-                onClick={saveEdit}
-                className="px-4 py-2 text-sm bg-green-600 text-white rounded-md"
-              >
-                Simpan
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="whitespace-pre-wrap text-sm sm:text-base">
-              {note.text}
-            </p>
-
-            {note.summary && (
-              <div className="mt-3 p-2.5 sm:p-3 rounded-md bg-gray-100">
-                <h4 className="font-medium text-sm mb-1">Ringkasan</h4>
-                <p className="text-sm">{note.summary}</p>
+      {/* MAIN CONTENT CARD (Glass Card) */}
+      <div
+        className="
+        bg-gradient-to-br from-white/70 to-white/40 
+        backdrop-blur-xl border border-white/60 
+        rounded-3xl shadow-xl overflow-hidden mb-8
+      "
+      >
+        <div className="p-6 sm:p-8">
+          {editMode ? (
+            <div className="space-y-4">
+              <textarea
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                className="
+                  w-full min-h-[300px] p-4 
+                  text-base text-gray-800 leading-relaxed
+                  bg-white/40 border border-white/50 rounded-2xl
+                  focus:ring-2 focus:ring-indigo-400/50 focus:border-transparent 
+                  focus:bg-white/70 transition-all outline-none resize-y placeholder-gray-500
+                "
+                placeholder="Tulis catatanmu disini..."
+              />
+              <div className="flex justify-end">
+                <button
+                  onClick={saveEdit}
+                  className="
+                    px-6 py-2.5 rounded-xl font-semibold text-sm
+                    bg-green-500/90 hover:bg-green-600/90 text-white
+                    shadow-lg shadow-green-500/30
+                    active:scale-95 transition-all backdrop-blur-sm
+                  "
+                >
+                  Simpan Perubahan
+                </button>
               </div>
-            )}
-
-            {Array.isArray(note.understandingTests) &&
-              note.understandingTests.length > 0 && (
-                <div className="mt-4 sm:mt-6">
-                  <h3 className="text-base sm:text-lg font-semibold mb-2">
-                    Riwayat Tes Pemahaman
-                  </h3>
-
-                  <div className="space-y-2">
-                    {note.understandingTests
-                      .slice()
-                      .reverse()
-                      .slice(0, 3)
-                      .map((t) => (
-                        <AccordionTest key={t.id} test={t} noteId={id} />
-                      ))}
-                  </div>
-
-                  {note.understandingTests.length > 3 && (
-                    <button
-                      onClick={() => setShowAllTests(true)}
-                      className="mt-2 text-xs text-indigo-600 hover:underline"
-                    >
-                      Lihat Semua ({note.understandingTests.length})
-                    </button>
-                  )}
-                </div>
-              )}
-
-            <div className="mt-6 sm:mt-8">
-              <ProgressChart tests={note.understandingTests} note={note} />
             </div>
-          </>
+          ) : (
+            <div className="prose prose-slate max-w-none prose-p:text-gray-700 prose-headings:text-gray-800">
+              <p className="whitespace-pre-wrap text-base leading-relaxed">
+                {note.text}
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* SUMMARY SECTION (Glassy) */}
+        {!editMode && note.summary && (
+          <div className="border-t border-white/30 bg-white/20 p-6 sm:p-8">
+            <div className="flex items-center gap-2 mb-3 text-purple-800 font-semibold">
+              <SparkleIcon className="w-5 h-5 drop-shadow-sm" />
+              <h4 className="text-sm uppercase tracking-wide drop-shadow-sm">
+                Ringkasan AI
+              </h4>
+            </div>
+            <div className="text-gray-700 text-sm leading-relaxed bg-white/40 p-5 rounded-2xl border border-white/50 shadow-sm backdrop-blur-md">
+              {note.summary}
+            </div>
+          </div>
         )}
       </div>
 
-      {/* MODALS */}
+      {/* STATS & HISTORY SECTION */}
+      {!editMode && (
+        <div className="mt-8 space-y-8">
+          {/* Chart Card (Glassy) */}
+          <div
+            className="
+            bg-gradient-to-br from-white/70 to-white/40 
+            backdrop-blur-xl border border-white/60 
+            rounded-3xl shadow-lg p-6 sm:p-8
+          "
+          >
+            <h3 className="text-lg font-bold text-gray-800 mb-6 drop-shadow-sm">
+              Grafik Perkembangan
+            </h3>
+            <ProgressChart tests={note.understandingTests} note={note} />
+          </div>
+
+          {/* History List */}
+          {Array.isArray(note.understandingTests) &&
+            note.understandingTests.length > 0 && (
+              <div>
+                <div className="flex items-center justify-between mb-4 px-2">
+                  <h3 className="text-lg font-bold text-gray-800 drop-shadow-sm">
+                    Riwayat Tes
+                  </h3>
+                  {note.understandingTests.length > 3 && (
+                    <button
+                      onClick={() => setShowAllTests(true)}
+                      className="text-sm font-semibold text-indigo-700 hover:text-indigo-900 hover:underline backdrop-blur-sm"
+                    >
+                      Lihat Semua
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-4">
+                  {note.understandingTests
+                    .slice()
+                    .reverse()
+                    .slice(0, 3)
+                    .map((t) => (
+                      // Note: AccordionTest might need internal styling updates too,
+                      // but this handles the container context.
+                      <div
+                        key={t.id}
+                        className="rounded-2xl overflow-hidden shadow-sm border border-white/50"
+                      >
+                        <AccordionTest test={t} noteId={id} />
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+        </div>
+      )}
+
+      {/* MODALS (Glassy Overlay & Content) */}
       {isTestOpen && (
         <UnderstandingTestModal
           open
@@ -396,21 +460,55 @@ ${text}
       )}
 
       {showAllTests && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white w-full max-w-2xl rounded-xl p-4 sm:p-6">
-            <h3 className="text-lg font-semibold mb-3">Semua Tes Pemahaman</h3>
-            <div className="space-y-2 max-h-[70vh] overflow-y-auto">
+        <div className="fixed inset-0 bg-black/30 backdrop-blur-md flex items-center justify-center z-50 p-4 transition-all">
+          <div
+            className="
+            w-full max-w-2xl max-h-[85vh] flex flex-col
+            bg-gradient-to-b from-white/80 to-white/60 
+            backdrop-blur-2xl border border-white/60
+            rounded-3xl shadow-2xl overflow-hidden 
+          "
+          >
+            <div className="p-5 border-b border-white/40 flex justify-between items-center bg-white/20">
+              <h3 className="font-bold text-gray-800 drop-shadow-sm">
+                Semua Riwayat Tes
+              </h3>
+              <button
+                onClick={() => setShowAllTests(false)}
+                className="p-2 rounded-full hover:bg-white/50 text-gray-600 transition backdrop-blur-sm"
+              >
+                <svg
+                  className="w-5 h-5"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
+              </button>
+            </div>
+            <div className="p-5 overflow-y-auto space-y-4 bg-white/10 flex-1 custom-scrollbar">
               {note.understandingTests
                 .slice()
                 .reverse()
                 .map((t) => (
-                  <AccordionTest key={t.id} test={t} noteId={id} />
+                  <div
+                    key={t.id}
+                    className="rounded-2xl overflow-hidden shadow-sm border border-white/50 bg-white/40 backdrop-blur-sm"
+                  >
+                    <AccordionTest test={t} noteId={id} />
+                  </div>
                 ))}
             </div>
-            <div className="flex justify-end mt-3">
+            <div className="p-5 border-t border-white/40 bg-white/20">
               <button
                 onClick={() => setShowAllTests(false)}
-                className="px-4 py-2 text-sm bg-gray-200 rounded-md"
+                className="w-full py-3 text-sm font-semibold text-gray-700 bg-white/50 hover:bg-white/80 rounded-2xl border border-white/50 transition shadow-sm"
               >
                 Tutup
               </button>
@@ -422,30 +520,106 @@ ${text}
   );
 }
 
-/* ================= UI HELPERS ================= */
+/* ================= UI HELPERS (Glassy Toolbar Buttons) ================= */
 
-function ToolbarBtn({ label, color, onClick }) {
-  const colors = {
-    purple: "bg-purple-600 hover:bg-purple-700",
-    blue: "bg-blue-600 hover:bg-blue-700",
-    green: "bg-green-600 hover:bg-green-700",
-    orange: "bg-orange-500 hover:bg-orange-600",
+function ToolbarBtn({ label, color, onClick, icon, disabled }) {
+  // Mapping color ke Glassy Style (Semi-transparent background + border)
+  const styles = {
+    purple:
+      "bg-purple-50/50 border-purple-200/60 text-purple-800 hover:bg-purple-100/70",
+    blue: "bg-blue-50/50 border-blue-200/60 text-blue-800 hover:bg-blue-100/70",
+    green:
+      "bg-green-50/50 border-green-200/60 text-green-800 hover:bg-green-100/70",
+    orange:
+      "bg-orange-50/50 border-orange-200/60 text-orange-800 hover:bg-orange-100/70",
+    default: "bg-white/40 border-white/60 text-gray-700 hover:bg-white/70",
   };
 
   return (
     <button
       onClick={onClick}
+      disabled={disabled}
       className={`
-        px-3 py-1.5
-        text-xs sm:text-sm
-        text-white
-        rounded-md
-        whitespace-nowrap
-        active:scale-95 transition
-        ${colors[color]}
+        flex items-center justify-center gap-2 px-3 py-2.5 
+        rounded-xl border backdrop-blur-sm
+        text-xs sm:text-sm font-semibold whitespace-nowrap
+        w-full sm:w-auto
+        transition-all duration-200 ease-in-out
+        active:scale-95 shadow-sm hover:shadow-md
+        ${
+          disabled
+            ? "opacity-50 cursor-not-allowed grayscale bg-gray-100/30 border-gray-200/30"
+            : styles[color] || styles.default
+        }
       `}
     >
+      {icon && <span className="w-4 h-4 drop-shadow-sm">{icon}</span>}
       {label}
     </button>
   );
 }
+
+// Simple Icon Components for Toolbar (No changes needed here)
+const SparkleIcon = ({ className = "w-4 h-4" }) => (
+  <svg
+    className={className}
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
+    />
+  </svg>
+);
+
+const QuizIcon = () => (
+  <svg
+    className="w-4 h-4"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+    />
+  </svg>
+);
+
+const CheckIcon = () => (
+  <svg
+    className="w-4 h-4"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+    />
+  </svg>
+);
+
+const TeachIcon = () => (
+  <svg
+    className="w-4 h-4"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M19.428 15.428a2 2 0 00-1.022-.547l-2.384-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"
+    />
+  </svg>
+);
