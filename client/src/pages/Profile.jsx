@@ -24,7 +24,6 @@ export default function Profile() {
     const fetchStats = async () => {
       setLoadingStats(true);
       try {
-        console.log("🔍 Memulai fetch data untuk user:", user.uid);
 
         // 1. Referensi ke collection
         const notesRef = collection(db, "notes");
@@ -37,7 +36,6 @@ export default function Profile() {
 
         if (!snapUser.empty) {
           // KASUS A: User sudah punya data baru yang ada userId-nya
-          console.log("✅ Ditemukan data spesifik user:", snapUser.size);
           finalNotes = snapUser.docs.map((d) => d.data());
         } else {
           // KASUS B: Data lama belum ada userId (FALLBACK)
@@ -49,7 +47,6 @@ export default function Profile() {
 
           // Kita anggap semua data lama adalah milik user ini (karena ini personal project)
           finalNotes = snapAll.docs.map((d) => d.data());
-          console.log("✅ Data legacy diambil:", finalNotes.length);
         }
 
         // 3. Hitung Statistik
@@ -93,11 +90,6 @@ export default function Profile() {
           }
         });
 
-        console.log("📊 Hasil Hitungan:", {
-          totalNotes: finalNotes.length,
-          totalTests,
-          avg: totalScore / totalTests,
-        });
 
         setStats({
           notes: finalNotes.length,

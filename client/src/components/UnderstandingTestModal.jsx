@@ -60,28 +60,29 @@ export default function UnderstandingTestModal({
 
     setLoading(true);
     try {
+      // PERUBAHAN DI SINI: Prompt dibuat lebih general (Pengguna & Mentor)
       const prompt = `
-        BERTINDAK SEBAGAI: Dosen Penguji.
-        TUGAS: Evaluasi pemahaman siswa berdasarkan penjelasan ulangnya.
+        BERTINDAK SEBAGAI: Mentor Ahli & Evaluator Objektif.
+        TUGAS: Analisis seberapa baik pemahaman pengguna terhadap materi yang diberikan.
 
-        MATERI ASLI (Kunci Jawaban): 
+        MATERI ASLI (Sumber Referensi): 
         "${noteText.slice(0, 5000)}"
 
-        PENJELASAN SISWA: 
+        PENJELASAN ULANG OLEH PENGGUNA: 
         "${answer}"
 
         INSTRUKSI PENILAIAN:
-        1. Bandingkan penjelasan siswa dengan materi asli.
-        2. Apakah poin-poin penting sudah tercakup?
-        3. Apakah ada miskonsepsi/kesalahan?
-        4. Berikan skor berdasarkan kelengkapan dan akurasi (bukan panjang teks).
+        1. Bandingkan penjelasan pengguna dengan materi asli secara objektif.
+        2. Apakah esensi utama dan poin kunci sudah tercakup?
+        3. Apakah ada kesalahan konsep atau pemahaman yang keliru?
+        4. Berikan skor penilaian berdasarkan akurasi substansi (bukan gaya bahasa).
 
         OUTPUT JSON MURNI:
         {
           "score": number (0-100),
-          "strengths": "Apa saja poin penting yang berhasil dijelaskan dengan benar",
-          "weaknesses": "Poin apa yang terlewat atau salah dipahami",
-          "advice": "Saran spesifik untuk melengkapi pemahaman"
+          "strengths": "Poin-poin materi yang berhasil dipahami dan dijelaskan dengan baik",
+          "weaknesses": "Bagian yang terlewat, kurang tepat, atau salah dipahami",
+          "advice": "Saran konstruktif untuk meningkatkan pemahaman pada topik ini"
         }
       `;
 
@@ -97,14 +98,20 @@ export default function UnderstandingTestModal({
       }
 
       setResult(parsed);
-      setStep(1); // Pindah ke halaman hasil
-
-      if (onSaved) onSaved(parsed);
+      setStep(1);
     } catch {
       alert("Gagal menilai jawaban. Coba lagi.");
     } finally {
       setLoading(false);
     }
+  };
+
+  /* ================= 3. HANDLE FINISH ================= */
+  const handleFinish = () => {
+    if (onSaved && result) {
+      onSaved(result);
+    }
+    onClose();
   };
 
   /* ================= RENDER ================= */
@@ -135,9 +142,9 @@ export default function UnderstandingTestModal({
           {step === 0 && (
             <div className="space-y-4">
               <div className="bg-indigo-50 border border-indigo-100 p-4 rounded-xl text-sm text-indigo-900 leading-relaxed">
-                <strong>Tantangan:</strong> Jelaskan kembali seluruh materi ini
-                dengan bahasamu sendiri seolah-olah kamu sedang mengajari orang
-                lain. Jangan melihat catatan!
+                <strong>Tantangan:</strong> Jelaskan kembali poin utama dari
+                materi ini dengan bahasamu sendiri. Anggap kamu sedang
+                merangkumnya untuk orang lain. Jangan melihat catatan!
               </div>
 
               <div className="relative">
@@ -151,7 +158,7 @@ export default function UnderstandingTestModal({
                   autoFocus
                 />
 
-                {/* MIC BUTTON (Floating inside textarea) */}
+                {/* MIC BUTTON */}
                 <button
                   onClick={toggleListening}
                   className={`
@@ -185,7 +192,7 @@ export default function UnderstandingTestModal({
                     </>
                   ) : (
                     <>
-                      Nilai Pemahamanku <SendIcon />
+                      Cek Pemahaman Saya <SendIcon />
                     </>
                   )}
                 </button>
@@ -252,7 +259,7 @@ export default function UnderstandingTestModal({
               </div>
 
               <button
-                onClick={onClose}
+                onClick={handleFinish}
                 className="w-full py-3 bg-gray-100 text-gray-700 font-bold rounded-xl hover:bg-gray-200 transition"
               >
                 Selesai & Tutup

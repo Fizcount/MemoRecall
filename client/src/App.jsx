@@ -1,9 +1,8 @@
 // src/App.jsx
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Routes, Route, useLocation, useNavigate } from "react-router-dom";
 import { useSwipeable } from "react-swipeable";
-// ✅ Library animasi (standar pakai 'motion' saja)
-import { AnimatePresence, motion} from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 
 import { useAuth } from "./context/useAuth";
 
@@ -13,9 +12,10 @@ import NoteDetail from "./pages/NoteDetail";
 import Features from "./pages/Features";
 import Notes from "./pages/Notes";
 import Profile from "./pages/Profile";
-import Settings from "./pages/Settings"; // ✅ Sudah diimport
+import Settings from "./pages/Settings";
 import Login from "./pages/login";
 import About from "./pages/About";
+import Help from "./pages/help";
 
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
@@ -29,12 +29,14 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [direction, setDirection] = useState(0);
 
+  // Sembunyikan Navbar di halaman Login
   const hideNavbarRoutes = ["/login", "/onboarding"];
   const isHideNavbar = hideNavbarRoutes.includes(location.pathname);
 
-  // Urutan Halaman untuk logika Swipe
+  // Urutan Halaman untuk logika Swipe Gesture
   const pageOrder = ["/", "/notes", "/features", "/about"];
 
+  // Konfigurasi Swipe (Geser Layar)
   const handlers = useSwipeable({
     onSwipedLeft: () => {
       if (!user) return;
@@ -51,7 +53,7 @@ export default function App() {
         setDirection(-1); // Mundur
         navigate(pageOrder[currentIndex - 1]);
       } else if (currentIndex === 0) {
-        setMenuOpen(true);
+        setMenuOpen(true); // Buka sidebar jika di halaman pertama
       }
     },
     delta: 50,
@@ -62,7 +64,8 @@ export default function App() {
   return (
     <div
       {...handlers}
-      className="min-h-screen bg-gradient-to-br from-indigo-100 to-pink-100 flex flex-col overflow-hidden"
+      // 👇 KEMBALI KE ORIGINAL LIGHT MODE (Tanpa dark:...)
+      className="min-h-screen bg-gradient-to-br from-indigo-100 to-pink-100 flex flex-col overflow-hidden transition-colors duration-500"
     >
       {user && !isHideNavbar && (
         <Navbar menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
@@ -72,19 +75,10 @@ export default function App() {
       <main className="flex-grow max-w-6xl mx-auto w-full relative">
         <AnimatePresence initial={false} custom={direction}>
           <Routes location={location} key={location.pathname}>
-            {/* Halaman Login (Tanpa animasi slide page) */}
+            {/* Public Route */}
             <Route path="/login" element={<Login />} />
 
-            {/* === MAIN PAGES === */}
-            <Route
-              path="/features"
-              element={
-                <PageTransition direction={direction}>
-                  <Features />
-                </PageTransition>
-              }
-            />
-
+            {/* === MAIN PAGES (Dengan Animasi Swipe) === */}
             <Route
               path="/"
               element={
@@ -106,6 +100,14 @@ export default function App() {
               }
             />
             <Route
+              path="/features"
+              element={
+                <PageTransition direction={direction}>
+                  <Features />
+                </PageTransition>
+              }
+            />
+            <Route
               path="/about"
               element={
                 <PageTransition direction={direction}>
@@ -116,7 +118,7 @@ export default function App() {
               }
             />
 
-            {/* === DETAIL / SUB PAGES === */}
+            {/* === DETAIL / SUB PAGES (Tanpa Swipe Order) === */}
             <Route
               path="/note/:id"
               element={
@@ -137,14 +139,22 @@ export default function App() {
                 </PageTransition>
               }
             />
-
-            {/* ✅ INI YANG KETINGGALAN TADI: Route Settings */}
             <Route
               path="/settings"
               element={
                 <PageTransition direction={direction}>
                   <ProtectedRoute>
                     <Settings />
+                  </ProtectedRoute>
+                </PageTransition>
+              }
+            />
+            <Route
+              path="/help"
+              element={
+                <PageTransition direction={direction}>
+                  <ProtectedRoute>
+                    <Help />
                   </ProtectedRoute>
                 </PageTransition>
               }
@@ -159,10 +169,24 @@ export default function App() {
 }
 
 /* ========================================================== */
-/* 👇 BAGIAN INI HELPER ANIMASI (JANGAN DIHAPUS) 👇 */
+/* 👇 LOGIC ANIMASI RESPONSIF (MOBILE vs DESKTOP) 👇 */
 /* ========================================================== */
 
-const variants = {
+// 1. Hook Cek Ukuran Layar
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 640);
+
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth < 640);
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
+  return isMobile;
+}
+
+// 2. Animasi Khusus HP (Slide Kiri/Kanan)
+const mobileVariants = {
   enter: (direction) => ({
     x: direction > 0 ? "100%" : "-100%",
     opacity: 0,
@@ -183,12 +207,36 @@ const variants = {
   }),
 };
 
-// ✅ Helper Component menggunakan 'motion'
+// 3. Animasi Khusus Desktop (Fade In/Out Sederhana)
+const desktopVariants = {
+  enter: {
+    opacity: 0,
+    x: 0,
+    position: "absolute",
+  },
+  center: {
+    zIndex: 1,
+    opacity: 1,
+    x: 0,
+    position: "relative",
+  },
+  exit: {
+    zIndex: 0,
+    opacity: 0,
+    x: 0,
+    position: "absolute",
+    top: 0,
+  },
+};
+
+// 4. Wrapper Component untuk Animasi
 function PageTransition({ children, direction }) {
+  const isMobile = useIsMobile();
+
   return (
     <motion.div
       custom={direction}
-      variants={variants}
+      variants={isMobile ? mobileVariants : desktopVariants}
       initial="enter"
       animate="center"
       exit="exit"

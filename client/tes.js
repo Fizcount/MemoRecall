@@ -7,7 +7,6 @@ async function testModels() {
     const res = await fetch(url);
     const data = await res.json();
 
-    console.log("📌 Daftar model yang tersedia untuk API key ini:");
     console.table(data.models.map(m => ({
       name: m.name,
       displayName: m.displayName,
