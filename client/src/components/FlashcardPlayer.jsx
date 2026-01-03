@@ -1,5 +1,6 @@
 // src/components/FlashcardPlayer.jsx
 import { useEffect, useState, useCallback } from "react";
+import { createPortal } from "react-dom"; // <--- 1. TAMBAHKAN IMPORT INI
 
 export default function FlashcardPlayer({ quiz, onExit }) {
   const [index, setIndex] = useState(0);
@@ -49,13 +50,16 @@ export default function FlashcardPlayer({ quiz, onExit }) {
 
   if (!currentCard) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 bg-slate-900/95 backdrop-blur-md flex flex-col text-white select-none animate-fadeIn">
+  // 2. BUNGKUS DENGAN createPortal KE document.body
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] bg-slate-900/95 backdrop-blur-md flex flex-col text-white select-none animate-fadeIn overscroll-none">
+      
       {/* --- HEADER --- */}
-      <div className="flex justify-between items-center px-4 py-4 sm:p-6 w-full max-w-4xl mx-auto">
+      {/* Padding dikembalikan normal karena sudah pakai Portal, 
+          dia pasti di atas Navbar sekarang */}
+      <div className="flex justify-between items-center px-4 py-4 sm:p-6 w-full max-w-4xl mx-auto flex-shrink-0 z-50">
         <div>
           <h2 className="text-lg sm:text-xl font-bold">Flashcard</h2>
-          {/* TEXT RESPONSIVE: Beda tampilan di HP vs Laptop */}
           <p className="text-xs sm:text-sm text-gray-400 mt-1">
             <span className="sm:hidden">Ketuk kartu untuk balik kartu</span>
             <span className="hidden sm:inline">
@@ -79,10 +83,26 @@ export default function FlashcardPlayer({ quiz, onExit }) {
       </div>
 
       {/* --- MAIN CARD AREA --- */}
-      <div className="flex-1 flex items-center justify-center p-4 w-full">
-        {/* Container Kartu Responsive */}
+      <div className="flex-1 flex items-center justify-center p-4 w-full min-h-0 overflow-hidden relative z-10">
+        
+        {/* LOGIKA SIZE RESPONSIF (HP & Laptop) */}
         <div
-          className="relative w-full max-w-2xl aspect-[4/5] sm:aspect-[3/2] perspective-1000 cursor-pointer group"
+          className="
+            relative 
+            perspective-1000 cursor-pointer group
+            
+            /* MOBILE STYLE (Default) */
+            w-[85vw]         
+            max-w-[320px]    
+            aspect-[3/4]     
+            max-h-[55vh]     
+
+            /* DESKTOP/TABLET STYLE */
+            sm:w-auto        
+            sm:max-w-none    
+            sm:h-[60vh]      
+            sm:aspect-[3/2]  
+          "
           onClick={flip}
         >
           <div
@@ -103,7 +123,7 @@ export default function FlashcardPlayer({ quiz, onExit }) {
               <span className="text-[10px] sm:text-xs font-bold text-gray-400 uppercase tracking-widest mb-3 sm:mb-4">
                 Pertanyaan
               </span>
-              <p className="text-xl sm:text-3xl font-bold leading-relaxed overflow-y-auto max-h-[70%] w-full px-2 custom-scrollbar">
+              <p className="text-lg sm:text-3xl font-bold leading-relaxed overflow-y-auto max-h-[70%] w-full px-2 custom-scrollbar">
                 {currentCard.q}
               </p>
               <div className="mt-auto pt-4 text-[10px] sm:text-xs text-indigo-500 font-medium animate-pulse sm:hidden">
@@ -123,7 +143,7 @@ export default function FlashcardPlayer({ quiz, onExit }) {
               <span className="text-[10px] sm:text-xs font-bold text-indigo-200 uppercase tracking-widest mb-3 sm:mb-4">
                 Jawaban
               </span>
-              <p className="text-xl sm:text-3xl font-bold leading-relaxed overflow-y-auto max-h-[80%] w-full px-2 custom-scrollbar">
+              <p className="text-lg sm:text-3xl font-bold leading-relaxed overflow-y-auto max-h-[80%] w-full px-2 custom-scrollbar">
                 {currentCard.a}
               </p>
             </div>
@@ -131,9 +151,8 @@ export default function FlashcardPlayer({ quiz, onExit }) {
         </div>
       </div>
 
-      {/* --- FOOTER CONTROLS (MOBILE FRIENDLY) --- */}
-      <div className="pb-8 pt-2 px-6 flex justify-between items-center max-w-lg mx-auto w-full gap-4">
-        {/* Tombol Previous Besar */}
+      {/* --- FOOTER CONTROLS --- */}
+      <div className="pb-8 pt-2 px-6 flex justify-between items-center max-w-lg mx-auto w-full gap-4 flex-shrink-0 z-50">
         <button
           onClick={(e) => {
             e.stopPropagation();
@@ -156,7 +175,6 @@ export default function FlashcardPlayer({ quiz, onExit }) {
           </svg>
         </button>
 
-        {/* Tombol Flip (Opsional di Mobile, tapi bagus ada) */}
         <button
           onClick={(e) => {
             e.stopPropagation();
@@ -167,7 +185,6 @@ export default function FlashcardPlayer({ quiz, onExit }) {
           {isFlipped ? "Tutup" : "Lihat"}
         </button>
 
-        {/* Tombol Next Besar */}
         <button
           onClick={(e) => {
             e.stopPropagation();
@@ -204,11 +221,11 @@ export default function FlashcardPlayer({ quiz, onExit }) {
         }
         .animate-fadeIn { animation: fadeIn 0.2s ease-out; }
         
-        /* Scrollbar tipis untuk teks panjang di HP */
         .custom-scrollbar::-webkit-scrollbar { width: 4px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.2); border-radius: 4px; }
       `}</style>
-    </div>
+    </div>,
+    document.body // <--- 3. RENDER DI BODY LANGSUNG (BYPASS NAVBAR)
   );
 }

@@ -17,7 +17,6 @@ const PROVIDER = "openrouter";
 /* ================= CORE ================= */
 
 export async function generateAI({ type, prompt }) {
-
   if (!prompt) throw new Error("Prompt kosong");
   if (!MODELS[type]) throw new Error(`Model type "${type}" tidak terdaftar`);
 
@@ -34,6 +33,45 @@ export async function generateAI({ type, prompt }) {
     default:
       throw new Error("AI provider tidak dikenal");
   }
+}
+
+/* ================= NEW FEATURE: RAPID FIRE ================= */
+
+export async function generateRapidFireQuestions(noteContent) {
+  // Batasi konteks agar hemat token
+  const context = noteContent ? noteContent.slice(0, 3000) : "";
+
+  const prompt = `
+    BERTINDAK SEBAGAI: Generator Soal Quiz Cepat (Speed Drill).
+    MATERI: "${context}"
+    
+    TUGAS: Buat 10-15 soal sangat singkat untuk durasi 30 detik.
+    
+    KRITERIA:
+    1. FORMAT: Campuran True/False (60%) dan Pilihan Ganda 3 Opsi (40%).
+    2. GAYA: To-the-point, maksimal 10-15 kata per soal. Jangan bertele-tele.
+    3. TOPIK: Fokus ke konsep kunci dan jebakan umum (common misconceptions).
+    
+    OUTPUT JSON MURNI (Array of Objects):
+    [
+      {
+        "id": 1,
+        "type": "tf", 
+        "q": "Pertanyaan True/False disini...",
+        "a": true 
+      },
+      {
+        "id": 2,
+        "type": "mc",
+        "q": "Pertanyaan Pilihan Ganda disini...",
+        "options": ["Opsi A", "Opsi B", "Opsi C"],
+        "correctOption": "Opsi A"
+      }
+    ]
+  `;
+
+  // Kita gunakan model tipe 'quiz' yang sudah ada di config
+  return generateAI({ type: "quiz", prompt });
 }
 
 /* ================= PROVIDERS ================= */

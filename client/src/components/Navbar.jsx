@@ -5,7 +5,6 @@ import { useAuth } from "../context/useAuth";
 import { logout } from "../services/auth";
 import logoSVG from "../assets/logo.svg";
 
-// Menerima props menuOpen & setMenuOpen dari App.jsx (untuk sinkronisasi Swipe)
 export default function Navbar({ menuOpen, setMenuOpen }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef(null);
@@ -14,18 +13,17 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // 1. Tentukan halaman mana yang dianggap "Halaman Utama" (Pakai Burger Menu)
-  // Sisanya dianggap "Halaman Detail" (Pakai Tombol Back)
+  // Halaman Utama pakai Burger Menu, Halaman Detail pakai Back Button
   const mainRoutes = ["/", "/notes", "/features", "/about"];
   const isMainPage = mainRoutes.includes(location.pathname);
 
-  // Logic: Tutup menu saat pindah halaman
+  // Tutup menu saat pindah halaman
   useEffect(() => {
     setMenuOpen(false);
     setProfileOpen(false);
   }, [location, setMenuOpen]);
 
-  // Logic: Disable scroll saat menu mobile terbuka
+  // Disable scroll saat menu mobile terbuka
   useEffect(() => {
     if (menuOpen) {
       document.body.style.overflow = "hidden";
@@ -34,7 +32,7 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
     }
   }, [menuOpen]);
 
-  // Logic: Klik di luar dropdown profil untuk menutupnya
+  // Klik di luar dropdown profil untuk menutupnya
   useEffect(() => {
     function handleClickOutside(e) {
       if (profileRef.current && !profileRef.current.contains(e.target)) {
@@ -64,23 +62,52 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
 
   return (
     <>
-      {/* HEADER FIXED (MELAYANG) */}
-      <header className="fixed top-0 left-0 right-0 z-50 backdrop-blur-xl bg-white/30 border-b border-white/30 shadow-sm transition-all duration-300">
+      {/* PERBAIKAN Z-INDEX: 
+        Diubah ke z-20. 
+        Hierarki: Konten (0) < Navbar (20) < Flashcard/Modal (50++)
+      */}
+      <header className="fixed top-0 left-0 right-0 z-20 backdrop-blur-xl bg-white/30 border-b border-white/30 shadow-sm transition-all duration-300">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3">
           <div className="flex items-center justify-between">
-            {/* LOGO */}
-            <Link to="/" className="flex items-center gap-3 group z-50">
-              <div className="w-10 h-10 flex items-center justify-center overflow-hidden">
-                <img
-                  src={logoSVG}
-                  alt="Logo"
-                  className="w-full h-full object-contain group-hover:scale-110 transition duration-300"
-                />
-              </div>
-              <span className="text-xl font-bold tracking-wide transition-all duration-300 bg-clip-text text-transparent bg-gradient-to-r from-indigo-600 to-purple-600 group-hover:from-indigo-500 group-hover:to-pink-500 group-hover:scale-105">
-                MemoRecall
-              </span>
-            </Link>
+            {/* KIRI: LOGO & BACK BUTTON (DESKTOP) */}
+            <div className="flex items-center gap-3">
+              {/* Back Button Desktop */}
+              {!isMainPage && (
+                <button
+                  onClick={() => navigate(-1)}
+                  className="hidden sm:flex items-center justify-center w-10 h-10 rounded-full hover:bg-white/50 text-gray-600 transition"
+                  title="Kembali"
+                >
+                  <svg
+                    className="w-6 h-6"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2.5}
+                      d="M15 19l-7-7 7-7"
+                    />
+                  </svg>
+                </button>
+              )}
+
+              {/* LOGO - Hapus z-50 berlebih, cukup relative */}
+              <Link to="/" className="flex items-center gap-3 group relative">
+                <div className="w-10 h-10 flex items-center justify-center overflow-hidden">
+                  <img
+                    src={logoSVG}
+                    alt="Logo"
+                    className="w-full h-full object-contain group-hover:scale-110 transition duration-300"
+                  />
+                </div>
+                <span className="text-xl font-bold tracking-wide transition-all duration-300 bg-clip-text text-transparent bg-gradient-to-r from-indigo-600 to-purple-600 group-hover:from-indigo-500 group-hover:to-pink-500 group-hover:scale-105">
+                  MemoRecall
+                </span>
+              </Link>
+            </div>
 
             {/* DESKTOP NAV */}
             <nav className="hidden sm:flex items-center gap-6">
@@ -112,9 +139,9 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
                   )}
                 </div>
 
-                {/* Dropdown Content */}
+                {/* Dropdown Content - z-30 agar di atas header tapi di bawah modal */}
                 <div
-                  className={`absolute right-0 mt-3 w-56 rounded-xl bg-white/80 backdrop-blur-xl border border-white/60 shadow-xl overflow-hidden transition-all duration-200 origin-top-right z-50 ${
+                  className={`absolute right-0 mt-3 w-56 rounded-xl bg-white/80 backdrop-blur-xl border border-white/60 shadow-xl overflow-hidden transition-all duration-200 origin-top-right z-30 ${
                     profileOpen
                       ? "opacity-100 scale-100"
                       : "opacity-0 scale-95 pointer-events-none"
@@ -210,6 +237,7 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
       <div className="h-[72px] w-full"></div>
 
       {/* ================= MOBILE SIDE DRAWER ================= */}
+      {/* z-index Drawer dibuat sangat tinggi (60 & 70) agar tetap menutupi navbar (20) jika dibuka */}
       <div
         className={`fixed inset-0 z-[60] bg-black/20 backdrop-blur-[2px] transition-opacity duration-300 sm:hidden ${
           menuOpen
@@ -325,7 +353,7 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
   );
 }
 
-// ================= HELPER COMPONENTS (WAJIB ADA) =================
+// ================= HELPER COMPONENTS =================
 
 function NavLink({ to, label, activePath }) {
   const active = activePath === to;

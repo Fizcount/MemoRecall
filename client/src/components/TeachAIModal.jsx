@@ -1,27 +1,31 @@
 // src/components/TeachAIModal.jsx
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import ReactMarkdown from "react-markdown";
 
 import { aiQueue } from "../utils/aiQueue";
 import { playSound, stopTypingSound } from "../utils/sound";
 import { generateAI } from "../services/aiService";
 
-export default function TeachAIModal({ open, onClose, noteText }) {
+export default function TeachAIModal({ open, onClose, noteText, onFinish }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [step, setStep] = useState(1);
   const [finished, setFinished] = useState(false);
   const [aiTyping, setAiTyping] = useState(false);
 
+  // Hasil evaluasi sementara
+  const [finalResult, setFinalResult] = useState(null);
+
   // State Suara
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [availableVoices, setAvailableVoices] = useState([]); // ✅ Simpan daftar suara
+  const [availableVoices, setAvailableVoices] = useState([]);
 
   const chatRef = useRef(null);
   const inputRef = useRef(null);
 
-  // 1. LOAD VOICES (PENTING: Browser butuh waktu load suara)
+  // 1. LOAD VOICES
   useEffect(() => {
     const loadVoices = () => {
       const voices = window.speechSynthesis.getVoices();
@@ -31,7 +35,6 @@ export default function TeachAIModal({ open, onClose, noteText }) {
     };
 
     loadVoices();
-    // Chrome perlu event listener ini karena load suara async
     window.speechSynthesis.onvoiceschanged = loadVoices;
   }, []);
 
@@ -62,30 +65,30 @@ export default function TeachAIModal({ open, onClose, noteText }) {
             text: introText,
           },
         ]);
-        // Delay dikit biar suara siap
         setTimeout(() => speak(introText), 500);
+        document.body.style.overflow = "hidden";
       }
     } else {
       playSound("modal-close");
       cancelSpeech();
+      document.body.style.overflow = "auto";
     }
+    return () => {
+      document.body.style.overflow = "auto";
+    };
   }, [open]);
 
   if (!open) return null;
 
-  /* ================= VOICE LOGIC (IMPROVED) ================= */
+  /* ================= VOICE LOGIC ================= */
 
-  // 1. Text-to-Speech (AI Bicara - LEBIH NATURAL)
   const speak = (text) => {
     if (!window.speechSynthesis) return;
-
-    window.speechSynthesis.cancel(); // Stop suara sebelumnya
+    window.speechSynthesis.cancel();
 
     const cleanText = text.replace(/[#*`_]/g, "");
     const utterance = new SpeechSynthesisUtterance(cleanText);
 
-    // ✅ LOGIKA PEMILIHAN SUARA INDONESIA TERBAIK
-    // Prioritas: Google Indonesia -> Microsoft Indonesia -> Apapun yang 'id-ID'
     const indoVoice =
       availableVoices.find(
         (v) => v.lang === "id-ID" && v.name.includes("Google")
@@ -99,13 +102,11 @@ export default function TeachAIModal({ open, onClose, noteText }) {
       utterance.voice = indoVoice;
       utterance.lang = "id-ID";
     } else {
-      // Fallback jika tidak ada suara Indo sama sekali (jarang terjadi di HP modern)
       utterance.lang = "id-ID";
     }
 
     utterance.rate = 1.0;
     utterance.pitch = 1.0;
-
     utterance.onstart = () => setIsSpeaking(true);
     utterance.onend = () => setIsSpeaking(false);
     utterance.onerror = () => setIsSpeaking(false);
@@ -120,16 +121,13 @@ export default function TeachAIModal({ open, onClose, noteText }) {
     }
   };
 
-  // 2. Speech-to-Text (User Bicara)
   const toggleListening = () => {
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
-
     if (!SpeechRecognition) {
       alert("Browser ini tidak mendukung fitur suara. Gunakan Chrome/Edge.");
       return;
     }
-
     if (isListening) {
       setIsListening(false);
       return;
@@ -144,21 +142,17 @@ export default function TeachAIModal({ open, onClose, noteText }) {
       setIsListening(true);
       playSound("click");
     };
-
     recognition.onresult = (event) => {
       const transcript = event.results[0][0].transcript;
       setInput((prev) => (prev ? prev + " " + transcript : transcript));
     };
-
     recognition.onerror = (event) => {
       console.error("Speech Error:", event.error);
       setIsListening(false);
     };
-
     recognition.onend = () => {
       setIsListening(false);
     };
-
     recognition.start();
   };
 
@@ -166,7 +160,7 @@ export default function TeachAIModal({ open, onClose, noteText }) {
   const sendMessage = async () => {
     if (!input.trim() || aiTyping) return;
 
-    cancelSpeech(); // Stop AI ngomong kalau user kirim chat
+    cancelSpeech();
 
     const userContent = input;
     const userMsg = { role: "user", text: input, id: Date.now() };
@@ -177,18 +171,23 @@ export default function TeachAIModal({ open, onClose, noteText }) {
 
     let prompt = "";
 
-    if (step === 5) {
+    // 🔥 PERBAIKAN LOGIC: Ganti 5 menjadi 6
+    // Step 1-5: Generate Pertanyaan
+    // Step 6: Evaluasi Akhir
+    if (step === 6) {
       prompt = `
-        Buat EVALUASI AKHIR berdasarkan jawaban pengguna berikut:
-        "${userContent}"
+        BERTINDAK SEBAGAI: Evaluator Pendidikan.
+        TUGAS: Evaluasi sesi "Ajari AI" ini. User telah mencoba menjelaskan materi kepadamu.
         
-        Isi Catatan Asli:
-        "${noteText ? noteText.slice(0, 10000) : ""}"
+        Isi Catatan Asli: "${noteText ? noteText.slice(0, 5000) : ""}"
+        Jawaban Terakhir User: "${userContent}"
 
-        Format:
-        - Persentase pemahaman (0–100%)
-        - Penjelasan 2 kalimat
-        - 1 saran belajar tambahan
+        OUTPUT JSON MURNI (Wajib JSON valid, tanpa markdown tambahan):
+        {
+          "score": number (0-100),
+          "feedback": "Ringkasan penilaian kinerja user dalam mengajar (max 2 kalimat)",
+          "advice": "Satu saran konkrit untuk user"
+        }
       `;
     } else {
       prompt = `
@@ -222,14 +221,39 @@ export default function TeachAIModal({ open, onClose, noteText }) {
 
       let replyText = replyRaw;
 
-      if (step === 5) {
-        replyText = `### 🎉 Sesi Selesai!\n\n${replyRaw}`;
+      // 🔥 PERBAIKAN LOGIC: Cek step 6 untuk finish
+      if (step === 6) {
+        let resultData = {
+          score: 75,
+          feedback: "Sesi selesai.",
+          advice: "Terus belajar!",
+        };
+
+        try {
+          const cleanJson = replyRaw.replace(/```json|```/g, "").trim();
+          resultData = JSON.parse(cleanJson);
+          replyText = `### 🎓 Evaluasi Sesi\n\n**Skor Pengajaran: ${resultData.score}/100**\n\n${resultData.feedback}\n\n💡 *Saran: ${resultData.advice}*`;
+        } catch (e) {
+          console.warn("Gagal parse JSON hasil Teach AI", e);
+          replyText = replyRaw;
+        }
+
         setFinished(true);
         playSound("success");
+        speak(`Skor pengajaranmu ${resultData.score}. ${resultData.feedback}`);
+
+        setFinalResult({
+          type: "Feynman Method (Teach AI)",
+          score: resultData.score,
+          strengths: "Kemampuan menjelaskan konsep secara verbal",
+          weaknesses: resultData.advice,
+          history: messages,
+        });
       } else {
         replyText = `**Pertanyaan ${step}/5:**\n\n${replyRaw}`;
-        setStep((prev) => prev + 1);
+        setStep((prev) => prev + 1); // Increment: 1->2, 2->3 ... 5->6
         playSound("click");
+        speak(replyText);
       }
 
       setMessages((prev) => [
@@ -240,8 +264,6 @@ export default function TeachAIModal({ open, onClose, noteText }) {
           text: replyText,
         },
       ]);
-
-      speak(replyText); // AI bicara
     } catch (err) {
       console.error("AI Error:", err);
       setMessages((prev) => [
@@ -259,10 +281,19 @@ export default function TeachAIModal({ open, onClose, noteText }) {
     }
   };
 
-  /* ================= RENDER ================= */
-  return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fadeIn">
-      <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col h-[85vh] overflow-hidden border border-gray-200">
+  /* ================= HANDLE MANUAL FINISH ================= */
+  const handleFinishClick = () => {
+    if (onFinish && finalResult) {
+      onFinish(finalResult);
+    } else {
+      onClose();
+    }
+  };
+
+  /* ================= RENDER UI ================= */
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
+      <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col h-[85vh] overflow-hidden border border-gray-200 relative z-10">
         {/* HEADER */}
         <div className="px-6 py-4 border-b bg-indigo-50/50 flex justify-between items-center">
           <div>
@@ -276,7 +307,10 @@ export default function TeachAIModal({ open, onClose, noteText }) {
               )}
             </h2>
             <p className="text-xs text-gray-500 mt-0.5">
-              {finished ? "Sesi Selesai" : `Pertanyaan ${step} dari 5`}
+              {/* Tampilkan indikator step yg rapi (max 5 biar gak aneh pas loading step 6) */}
+              {finished
+                ? "Sesi Selesai"
+                : `Pertanyaan ${step > 5 ? 5 : step} dari 5`}
             </p>
           </div>
           <button
@@ -339,67 +373,75 @@ export default function TeachAIModal({ open, onClose, noteText }) {
 
         {/* INPUT AREA */}
         <div className="p-4 bg-white border-t">
-          <div className="relative flex gap-3 items-end">
+          {finished ? (
             <button
-              onClick={toggleListening}
-              className={`
-                mb-0.5 p-3 rounded-xl transition-all duration-300 flex items-center justify-center shadow-sm
-                ${
-                  isListening
-                    ? "bg-red-500 text-white animate-pulse shadow-red-200"
-                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                }
-              `}
-              title="Bicara (Voice Input)"
+              onClick={handleFinishClick}
+              className="w-full py-4 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2 animate-scaleIn"
             >
-              {isListening ? <MicIconActive /> : <MicIcon />}
+              🎓 Selesai & Lanjut Refleksi →
             </button>
+          ) : (
+            <>
+              <div className="relative flex gap-3 items-end">
+                <button
+                  onClick={toggleListening}
+                  className={`
+                    mb-0.5 p-3 rounded-xl transition-all duration-300 flex items-center justify-center shadow-sm
+                    ${
+                      isListening
+                        ? "bg-red-500 text-white animate-pulse shadow-red-200"
+                        : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                    }
+                  `}
+                  title="Bicara (Voice Input)"
+                >
+                  {isListening ? <MicIconActive /> : <MicIcon />}
+                </button>
 
-            <textarea
-              ref={inputRef}
-              className="flex-1 border border-gray-300 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-indigo-500 outline-none resize-none custom-scrollbar"
-              rows={2}
-              placeholder={
-                isListening
-                  ? "Mendengarkan..."
-                  : finished
-                  ? "Sesi selesai."
-                  : "Jawab pertanyaan AI..."
-              }
-              disabled={finished || aiTyping}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  sendMessage();
-                }
-              }}
-            />
+                <textarea
+                  ref={inputRef}
+                  className="flex-1 border border-gray-300 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-indigo-500 outline-none resize-none custom-scrollbar"
+                  rows={2}
+                  placeholder={
+                    isListening ? "Mendengarkan..." : "Jawab pertanyaan AI..."
+                  }
+                  disabled={aiTyping}
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      sendMessage();
+                    }
+                  }}
+                />
 
-            <button
-              onClick={sendMessage}
-              disabled={finished || aiTyping || !input.trim()}
-              className="mb-0.5 px-4 py-3 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 active:scale-95 disabled:opacity-50 transition-all shadow-md flex items-center justify-center"
-            >
-              <SendIcon />
-            </button>
-          </div>
+                <button
+                  onClick={sendMessage}
+                  disabled={aiTyping || !input.trim()}
+                  className="mb-0.5 px-4 py-3 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 active:scale-95 disabled:opacity-50 transition-all shadow-md flex items-center justify-center"
+                >
+                  <SendIcon />
+                </button>
+              </div>
 
-          <div className="text-center mt-2">
-            <button
-              onClick={() => {
-                cancelSpeech();
-                onClose();
-              }}
-              className="text-[10px] text-gray-400 hover:text-red-500 transition font-medium"
-            >
-              AKHIRI SESI
-            </button>
-          </div>
+              <div className="text-center mt-2">
+                <button
+                  onClick={() => {
+                    cancelSpeech();
+                    onClose();
+                  }}
+                  className="text-[10px] text-gray-400 hover:text-red-500 transition font-medium"
+                >
+                  AKHIRI SESI
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

@@ -62,7 +62,7 @@ export default function About() {
                 viewBox="0 0 700 350"
                 className="w-full h-full overflow-visible font-sans"
               >
-                {/* Grid & Curves (Sama seperti sebelumnya) */}
+                {/* Grid & Curves */}
                 <g stroke="#e5e7eb" strokeWidth="1" strokeDasharray="4 4">
                   <line x1="50" y1="20" x2="680" y2="20" />
                   <line x1="50" y1="90" x2="680" y2="90" />
@@ -86,6 +86,7 @@ export default function About() {
                     0%
                   </text>
                 </g>
+                {/* Curve Merah (Lupa Cepat) */}
                 <path
                   d="M 50,20 Q 95,140 140,160"
                   fill="none"
@@ -102,6 +103,7 @@ export default function About() {
                   strokeDasharray="4 4"
                   markerEnd="url(#arrow)"
                 />
+                {/* Curve Hijau 1 */}
                 <path
                   d="M 140,20 Q 230,120 320,160"
                   fill="none"
@@ -118,6 +120,7 @@ export default function About() {
                   strokeDasharray="4 4"
                   markerEnd="url(#arrow)"
                 />
+                {/* Curve Hijau 2 */}
                 <path
                   d="M 320,20 Q 455,80 590,160"
                   fill="none"
@@ -134,6 +137,7 @@ export default function About() {
                   strokeDasharray="4 4"
                   markerEnd="url(#arrow)"
                 />
+                {/* Curve Hijau 3 (Landai) */}
                 <path
                   d="M 590,20 Q 635,40 680,60"
                   fill="none"
@@ -160,7 +164,7 @@ export default function About() {
         </div>
       </section>
 
-      {/* ================= 3. THE SOLUTION (RETRIEVAL PRACTICE) ================= */}
+      {/* ================= 3. THE SOLUTION (MULTIMODAL LEARNING) ================= */}
       <section className="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-[2rem] p-8 border border-white/50 shadow-lg relative overflow-hidden">
         {/* Decor */}
         <div className="absolute top-0 right-0 w-64 h-64 bg-white/40 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
@@ -177,63 +181,65 @@ export default function About() {
             <div>
               <h2 className="text-xl font-bold text-gray-800 flex items-center gap-2">
                 <span className="w-8 h-1 bg-purple-500 rounded-full"></span>
-                Solusi: Retrieval Practice
+                Solusi: Multimodal Learning
               </h2>
             </div>
             <p className="text-gray-700 leading-relaxed font-medium">
-              "Membaca ulang adalah aktivitas pasif. Menguji diri sendiri adalah
-              aktivitas aktif."
+              "Satu metode tidak cocok untuk semua situasi. Kami menggabungkan
+              kecepatan, pemahaman, dan refleksi."
             </p>
             <p className="text-gray-600 leading-relaxed text-sm">
-              MemoRecall menggunakan 3 metode <b>Retrieval Practice</b> yang
-              berbeda sesuai kebutuhan belajar Anda:
+              MemoRecall menggunakan 3 pilar utama dalam proses belajar:
             </p>
 
             <ul className="space-y-4 mt-3">
-              {/* Flashcard */}
+              {/* 1. Kecepatan (Flashcard & Rapid Fire) */}
               <li className="flex items-start gap-3">
-                <span className="mt-1 p-1 bg-orange-100 text-orange-600 rounded-full">
-                  <LayersIcon />
+                <span className="mt-1 p-1.5 bg-orange-100 text-orange-600 rounded-full">
+                  <LightningIcon className="w-4 h-4" />
                 </span>
                 <div>
                   <span className="text-sm font-bold text-gray-800 block">
-                    Flashcard (Active Recall)
+                    Speed & Recall (Flashcard + Rapid Fire)
                   </span>
                   <span className="text-xs text-gray-600 leading-snug">
-                    Fokus pada <b>Hafalan & Fakta</b>. Efektif untuk mengingat
-                    istilah, rumus, atau definisi singkat secara cepat.
+                    Melatih kecepatan otak memanggil memori. Cocok untuk
+                    menghafal istilah, vocab, atau fakta singkat di bawah
+                    tekanan waktu.
                   </span>
                 </div>
               </li>
 
-              {/* AI Quiz / Tes Pemahaman */}
+              {/* 2. Pemahaman (Teach AI & Tes) */}
               <li className="flex items-start gap-3">
-                <span className="mt-1 p-1 bg-green-100 text-green-600 rounded-full">
-                  <CheckCircleIcon />
+                <span className="mt-1 p-1.5 bg-purple-100 text-purple-600 rounded-full">
+                  <ChatBubbleIcon className="w-4 h-4" />
                 </span>
                 <div>
                   <span className="text-sm font-bold text-gray-800 block">
-                    Tes Pemahaman (Deep Comprehension)
+                    Deep Comprehension (Teach AI + Tes Pemahaman)
                   </span>
                   <span className="text-xs text-gray-600 leading-snug">
-                    Fokus pada <b>Konsep & Logika</b>. AI menguji seberapa dalam
-                    Anda mengerti materi, bukan sekadar menghafal teks.
+                    Menggunakan <b>Teknik Feynman</b>. Kamu diajak menjelaskan
+                    materi ke AI untuk memastikan kamu benar-benar paham
+                    konsepnya, bukan cuma hafal.
                   </span>
                 </div>
               </li>
 
-              {/* Feynman */}
+              {/* 3. Refleksi (Metakognisi) */}
               <li className="flex items-start gap-3">
-                <span className="mt-1 p-1 bg-purple-100 text-purple-600 rounded-full">
-                  <ChatBubbleIcon />
+                <span className="mt-1 p-1.5 bg-teal-100 text-teal-600 rounded-full">
+                  <SparkleIcon className="w-4 h-4" />
                 </span>
                 <div>
                   <span className="text-sm font-bold text-gray-800 block">
-                    Feynman Technique
+                    Metacognition (Jeda Refleksi)
                   </span>
                   <span className="text-xs text-gray-600 leading-snug">
-                    Fokus pada <b>Simplifikasi</b>. Menjelaskan ulang materi
-                    dengan bahasa sendiri untuk menemukan celah pemahaman.
+                    Analisis diri setelah belajar. AI membantu mengidentifikasi
+                    celah pengetahuan (Knowledge Gaps) dan memberikan saran
+                    perbaikan.
                   </span>
                 </div>
               </li>
@@ -368,9 +374,9 @@ const BrainCircuitIcon = () => (
     />
   </svg>
 );
-const LayersIcon = () => (
+const LightningIcon = ({ className = "w-6 h-6" }) => (
   <svg
-    className="w-3 h-3"
+    className={className}
     fill="none"
     viewBox="0 0 24 24"
     stroke="currentColor"
@@ -379,28 +385,13 @@ const LayersIcon = () => (
       strokeLinecap="round"
       strokeLinejoin="round"
       strokeWidth={2}
-      d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+      d="M13 10V3L4 14h7v7l9-11h-7z"
     />
   </svg>
 );
-const CheckCircleIcon = () => (
+const ChatBubbleIcon = ({ className = "w-6 h-6" }) => (
   <svg
-    className="w-3 h-3"
-    fill="none"
-    viewBox="0 0 24 24"
-    stroke="currentColor"
-  >
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth={2}
-      d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-    />
-  </svg>
-);
-const ChatBubbleIcon = () => (
-  <svg
-    className="w-3 h-3"
+    className={className}
     fill="none"
     viewBox="0 0 24 24"
     stroke="currentColor"
@@ -443,9 +434,9 @@ const WaveIcon = () => (
     />
   </svg>
 );
-const SparkleIcon = () => (
+const SparkleIcon = ({ className = "w-6 h-6" }) => (
   <svg
-    className="w-6 h-6"
+    className={className}
     fill="none"
     viewBox="0 0 24 24"
     stroke="currentColor"

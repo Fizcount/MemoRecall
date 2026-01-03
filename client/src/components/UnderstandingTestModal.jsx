@@ -1,5 +1,6 @@
 // src/components/UnderstandingTestModal.jsx
 import { useState, useRef } from "react";
+import { createPortal } from "react-dom"; // <--- 1. IMPORT CREATE PORTAL
 import { generateAI } from "../services/aiService";
 import { aiQueue } from "../utils/aiQueue";
 
@@ -60,7 +61,6 @@ export default function UnderstandingTestModal({
 
     setLoading(true);
     try {
-      // PERUBAHAN DI SINI: Prompt dibuat lebih general (Pengguna & Mentor)
       const prompt = `
         BERTINDAK SEBAGAI: Mentor Ahli & Evaluator Objektif.
         TUGAS: Analisis seberapa baik pemahaman pengguna terhadap materi yang diberikan.
@@ -108,15 +108,31 @@ export default function UnderstandingTestModal({
 
   /* ================= 3. HANDLE FINISH ================= */
   const handleFinish = () => {
-    if (onSaved && result) {
-      onSaved(result);
+    // Format data agar sama dengan Rapid Fire, supaya Reflection Modal bisa membacanya
+    const resultData = result
+      ? {
+          type: "Understanding Test", // Label tipe aktivitas
+          score: result.score,
+          // Mapping data: Di tes pemahaman, 'mistakes' kita anggap kosong karena bukan quiz
+          mistakes: [],
+          // Kita kirim feedback tekstual ke properti weaknesses agar bisa dibaca AI Refleksi
+          weaknesses: result.weaknesses,
+          strengths: result.strengths,
+          advice: result.advice,
+        }
+      : null;
+
+    if (onSaved && resultData) {
+      onSaved(resultData); // Kirim data yang sudah diformat ke Parent
     }
     onClose();
   };
 
-  /* ================= RENDER ================= */
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+  /* ================= RENDER (WITH PORTAL) ================= */
+  // 2. BUNGKUS DENGAN createPortal KE document.body
+  return createPortal(
+    // Ubah z-50 menjadi z-[9999] agar pasti paling atas
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
       <div
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
         onClick={onClose}
@@ -268,7 +284,8 @@ export default function UnderstandingTestModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body // <--- 3. TARGET PORTAL
   );
 }
 

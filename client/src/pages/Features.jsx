@@ -10,28 +10,40 @@ export default function Features() {
       color: "bg-blue-100 text-blue-600",
     },
     {
-      title: "Tes Pemahaman",
-      desc: "Uji seberapa dalam kamu mengerti materi. AI akan membuat soal otomatis dari catatanmu.",
-      icon: <CheckListIcon />,
-      color: "bg-green-100 text-green-600",
-    },
-    {
       title: "Flashcard",
-      desc: "Hafalkan poin penting dengan metode kartu bolak-balik. Cepat, praktis, dan efektif.",
+      desc: "Hafalkan poin penting dengan metode kartu bolak-balik. Cepat, praktis, dan efektif untuk recall.",
       icon: <CardsIcon />,
       color: "bg-orange-100 text-orange-600",
     },
     {
-      title: "Teach AI",
-      desc: "Teknik Feynman: Ajarkan materi ke AI. Jika kamu bisa menjelaskannya, berarti kamu paham.",
+      title: "Rapid Fire",
+      desc: "Latih refleks otakmu! Kuis cepat 30 detik untuk menguji seberapa kuat ingatanmu di bawah tekanan.",
+      icon: <LightningIcon />,
+      color: "bg-rose-100 text-rose-600",
+    },
+    {
+      title: "Teach AI (Feynman)",
+      desc: "Uji pemahamanmu dengan mengajar AI. Jika kamu bisa menjelaskannya dengan simpel, berarti kamu paham.",
       icon: <ChatIcon />,
       color: "bg-purple-100 text-purple-600",
+    },
+    {
+      title: "Tes Pemahaman",
+      desc: "Evaluasi mendalam model essay. Jelaskan konsep dengan kata-katamu sendiri dan dapatkan feedback AI.",
+      icon: <CheckListIcon />,
+      color: "bg-green-100 text-green-600",
+    },
+    {
+      title: "Jeda Refleksi",
+      desc: "Metakognisi cerdas. Analisis kekuatan, kelemahan, dan dapatkan saran strategi belajar selanjutnya.",
+      icon: <ReflectionIcon />,
+      color: "bg-teal-100 text-teal-600",
     },
     {
       title: "Forgetting Curve",
       desc: "Algoritma pintar yang memberitahu KAPAN harus review materi sebelum ingatanmu pudar.",
       icon: <CurveIcon />,
-      color: "bg-red-100 text-red-600",
+      color: "bg-pink-100 text-pink-600",
     },
     {
       title: "Progress Analytics",
@@ -58,12 +70,12 @@ export default function Features() {
       </div>
 
       {/* BENTO GRID LAYOUT */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
         {features.map((f, i) => (
           <div
             key={i}
             className="
-              group relative p-8 rounded-[2rem]
+              group relative p-6 rounded-[2rem]
               bg-white/40 backdrop-blur-xl
               border border-white/60 shadow-lg
               hover:bg-white/60 hover:shadow-2xl hover:-translate-y-1
@@ -73,13 +85,13 @@ export default function Features() {
           >
             {/* ICON BADGE */}
             <div
-              className={`w-14 h-14 rounded-2xl ${f.color} flex items-center justify-center mb-6 shadow-sm group-hover:scale-110 transition-transform duration-300`}
+              className={`w-12 h-12 rounded-2xl ${f.color} flex items-center justify-center mb-5 shadow-sm group-hover:scale-110 transition-transform duration-300`}
             >
               {f.icon}
             </div>
 
             {/* CONTENT */}
-            <h3 className="text-xl font-bold text-gray-900 mb-3">{f.title}</h3>
+            <h3 className="text-lg font-bold text-gray-900 mb-2">{f.title}</h3>
             <p className="text-gray-600 text-sm leading-relaxed flex-1">
               {f.desc}
             </p>
@@ -94,7 +106,7 @@ export default function Features() {
 
 const SparklesIcon = () => (
   <svg
-    className="w-7 h-7"
+    className="w-6 h-6"
     fill="none"
     viewBox="0 0 24 24"
     stroke="currentColor"
@@ -110,7 +122,7 @@ const SparklesIcon = () => (
 
 const CheckListIcon = () => (
   <svg
-    className="w-7 h-7"
+    className="w-6 h-6"
     fill="none"
     viewBox="0 0 24 24"
     stroke="currentColor"
@@ -126,7 +138,7 @@ const CheckListIcon = () => (
 
 const CardsIcon = () => (
   <svg
-    className="w-7 h-7"
+    className="w-6 h-6"
     fill="none"
     viewBox="0 0 24 24"
     stroke="currentColor"
@@ -142,7 +154,7 @@ const CardsIcon = () => (
 
 const ChatIcon = () => (
   <svg
-    className="w-7 h-7"
+    className="w-6 h-6"
     fill="none"
     viewBox="0 0 24 24"
     stroke="currentColor"
@@ -158,7 +170,7 @@ const ChatIcon = () => (
 
 const CurveIcon = () => (
   <svg
-    className="w-7 h-7"
+    className="w-6 h-6"
     fill="none"
     viewBox="0 0 24 24"
     stroke="currentColor"
@@ -174,7 +186,7 @@ const CurveIcon = () => (
 
 const ChartIcon = () => (
   <svg
-    className="w-7 h-7"
+    className="w-6 h-6"
     fill="none"
     viewBox="0 0 24 24"
     stroke="currentColor"
@@ -184,6 +196,38 @@ const ChartIcon = () => (
       strokeLinejoin="round"
       strokeWidth={2}
       d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
+    />
+  </svg>
+);
+
+const LightningIcon = () => (
+  <svg
+    className="w-6 h-6"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M13 10V3L4 14h7v7l9-11h-7z"
+    />
+  </svg>
+);
+
+const ReflectionIcon = () => (
+  <svg
+    className="w-6 h-6"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
     />
   </svg>
 );
