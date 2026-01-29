@@ -2,7 +2,6 @@
 
 /* ================= CONFIG ================= */
 
-// GANTI MODEL CUKUP DI SINI
 const MODELS = {
   summary: "tngtech/deepseek-r1t2-chimera:free",
   quiz: "tngtech/deepseek-r1t2-chimera:free",
@@ -10,7 +9,9 @@ const MODELS = {
   test: "tngtech/deepseek-r1t2-chimera:free",
 };
 
-// Provider default
+// Model cadangan jika utama error
+const FALLBACK_MODEL = "arcee-ai/trinity-large-preview:free";
+
 const PROVIDER = "openrouter";
 
 /* ================= CORE ================= */
@@ -21,10 +22,23 @@ export async function generateAI({ type, prompt }) {
 
   switch (PROVIDER) {
     case "openrouter":
-      return callOpenRouter({
-        model: MODELS[type],
-        prompt,
-      });
+      try {
+        // Coba model utama (DeepSeek)
+        return await callOpenRouter({
+          model: MODELS[type],
+          prompt,
+        });
+      } catch (error) {
+        console.error(
+          `Utama (${MODELS[type]}) error, mencoba backup Trinity...`,
+          error,
+        );
+        // Jika gagal, otomatis pakai Trinity
+        return await callOpenRouter({
+          model: FALLBACK_MODEL,
+          prompt,
+        });
+      }
 
     case "gemini":
       return callGemini({ prompt });
@@ -37,7 +51,6 @@ export async function generateAI({ type, prompt }) {
 /* ================= NEW FEATURE: RAPID FIRE ================= */
 
 export async function generateRapidFireQuestions(noteContent) {
-  // Batasi konteks agar hemat token
   const context = noteContent ? noteContent.slice(0, 3000) : "";
 
   const prompt = `
@@ -71,8 +84,8 @@ export async function generateRapidFireQuestions(noteContent) {
 
   const response = await generateAI({ type: "quiz", prompt });
 
-  // Karena DeepSeek sering mengirim tag <think>, kita bersihkan dulu
-  return parseDeepSeekJson(response);
+  // Menggunakan helper yang sudah diperbaiki untuk DeepSeek/Trinity
+  return parseAIJson(response);
 }
 
 /* ================= PROVIDERS ================= */
@@ -94,6 +107,8 @@ async function callOpenRouter({ model, prompt }) {
       temperature: 0.3,
     }),
   });
+
+  if (!resp.ok) throw new Error(`OpenRouter Error: ${resp.status}`);
 
   const data = await resp.json();
   return data?.choices?.[0]?.message?.content ?? "";
@@ -120,20 +135,23 @@ async function callGemini({ prompt }) {
 /* ================= HELPERS ================= */
 
 /**
- * Khusus untuk model DeepSeek/Reasoning yang sering menyertakan
- * tag <think>...</think> dan markdown blok.
+ * Membersihkan output dari DeepSeek (<think>) maupun Trinity
  */
-function parseDeepSeekJson(rawText) {
+function parseAIJson(rawText) {
   try {
-    // 1. Hapus tag <think>...</think> jika ada
+    // 1. Hapus tag <think>...</think> (DeepSeek)
     let cleanText = rawText.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
 
-    // 2. Hapus markdown code blocks jika ada (```json ... ```)
+    // 2. Ambil hanya bagian di dalam [ ] atau { } (Menghapus teks tambahan di luar JSON)
+    const jsonMatch = cleanText.match(/[\{\[]([\s\S]*)[\}\]]/);
+    cleanText = jsonMatch ? jsonMatch[0] : cleanText;
+
+    // 3. Hapus markdown code blocks jika masih ada
     cleanText = cleanText.replace(/```json|```/gi, "").trim();
 
     return JSON.parse(cleanText);
   } catch (error) {
-    console.error("Gagal parse JSON dari DeepSeek:", error);
-    return []; // Return array kosong agar app tidak crash
+    console.error("Gagal parse JSON AI:", error);
+    return [];
   }
 }
