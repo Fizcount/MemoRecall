@@ -4,15 +4,14 @@
 
 // GANTI MODEL CUKUP DI SINI
 const MODELS = {
-  summary: "xiaomi/mimo-v2-flash:free",
-  quiz: "xiaomi/mimo-v2-flash:free",
-  classify: "xiaomi/mimo-v2-flash:free",
-  test: "xiaomi/mimo-v2-flash:free",
+  summary: "tngtech/deepseek-r1t2-chimera:free",
+  quiz: "tngtech/deepseek-r1t2-chimera:free",
+  classify: "tngtech/deepseek-r1t2-chimera:free",
+  test: "tngtech/deepseek-r1t2-chimera:free",
 };
 
 // Provider default
 const PROVIDER = "openrouter";
-// nanti bisa: "gemini", "openrouter"
 
 /* ================= CORE ================= */
 
@@ -70,8 +69,10 @@ export async function generateRapidFireQuestions(noteContent) {
     ]
   `;
 
-  // Kita gunakan model tipe 'quiz' yang sudah ada di config
-  return generateAI({ type: "quiz", prompt });
+  const response = await generateAI({ type: "quiz", prompt });
+
+  // Karena DeepSeek sering mengirim tag <think>, kita bersihkan dulu
+  return parseDeepSeekJson(response);
 }
 
 /* ================= PROVIDERS ================= */
@@ -98,22 +99,41 @@ async function callOpenRouter({ model, prompt }) {
   return data?.choices?.[0]?.message?.content ?? "";
 }
 
-/* ================= OPTIONAL (GEMINI BACKUP) ================= */
-
 async function callGemini({ prompt }) {
   const API_KEY = import.meta.env.VITE_GEMINI_KEY;
 
   const resp = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${API_KEY}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${API_KEY}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
       }),
-    }
+    },
   );
 
   const data = await resp.json();
   return data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+}
+
+/* ================= HELPERS ================= */
+
+/**
+ * Khusus untuk model DeepSeek/Reasoning yang sering menyertakan
+ * tag <think>...</think> dan markdown blok.
+ */
+function parseDeepSeekJson(rawText) {
+  try {
+    // 1. Hapus tag <think>...</think> jika ada
+    let cleanText = rawText.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+
+    // 2. Hapus markdown code blocks jika ada (```json ... ```)
+    cleanText = cleanText.replace(/```json|```/gi, "").trim();
+
+    return JSON.parse(cleanText);
+  } catch (error) {
+    console.error("Gagal parse JSON dari DeepSeek:", error);
+    return []; // Return array kosong agar app tidak crash
+  }
 }
