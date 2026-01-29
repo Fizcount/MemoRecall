@@ -142,8 +142,9 @@ function parseAIJson(rawText) {
     // 1. Hapus tag <think>...</think> (DeepSeek)
     let cleanText = rawText.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
 
-    // 2. Ambil hanya bagian di dalam [ ] atau { } (Menghapus teks tambahan di luar JSON)
-    const jsonMatch = cleanText.match(/[\{\[]([\s\S]*)[\}\]]/);
+    // 2. Ambil hanya bagian di dalam [ ] atau { }
+    // Perbaikan ESLint: \{ diganti menjadi {
+    const jsonMatch = cleanText.match(/[{[]([\s\S]*)[\]}]/);
     cleanText = jsonMatch ? jsonMatch[0] : cleanText;
 
     // 3. Hapus markdown code blocks jika masih ada
@@ -152,6 +153,6 @@ function parseAIJson(rawText) {
     return JSON.parse(cleanText);
   } catch (error) {
     console.error("Gagal parse JSON AI:", error);
-    return [];
+    return []; 
   }
 }
