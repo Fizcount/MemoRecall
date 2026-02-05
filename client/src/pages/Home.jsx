@@ -188,8 +188,6 @@ export default function Home() {
         showSkipButton={true}
         showProgress={true}
         
-        // 🔥 INI KUNCINYA: Semua setting (offset 150, warna, overlay) diambil dari modul
-        // override spotlightClicks khusus step terakhir
         {...defaultTourOptions} 
         spotlightClicks={true} 
       />
@@ -200,8 +198,8 @@ export default function Home() {
           <div className="absolute top-0 right-0 -mt-20 -mr-20 w-80 h-80 bg-white/10 blur-3xl rounded-full pointer-events-none"></div>
           <div className="absolute bottom-0 left-0 -mb-20 -ml-20 w-64 h-64 bg-purple-500/20 blur-3xl rounded-full pointer-events-none"></div>
 
-          <div className="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
-            <div className="space-y-2 max-w-lg">
+          <div className="relative z-10 flex flex-col md:flex-row md:flex-nowrap md:items-start md:justify-between gap-6 md:gap-0">
+            <div className="space-y-2 max-w-lg md:pr-10">
               <div className="flex items-center gap-2 text-indigo-200 text-[10px] sm:text-xs font-bold uppercase tracking-wider">
                 <CalendarIcon className="w-3 h-3 sm:w-4 sm:h-4 opacity-80" />
                 {todayDate}

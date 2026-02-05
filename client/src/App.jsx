@@ -2,7 +2,8 @@
 import { useState, useEffect } from "react";
 import { Routes, Route, useLocation, useNavigate } from "react-router-dom";
 import { useSwipeable } from "react-swipeable";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 
 import { useAuth } from "./context/useAuth";
 
@@ -222,8 +223,10 @@ const desktopVariants = {
 
 function PageTransition({ children, direction }) {
   const isMobile = useIsMobile();
+  const MotionDiv = motion.div;
+
   return (
-    <motion.div
+    <MotionDiv
       custom={direction}
       variants={isMobile ? mobileVariants : desktopVariants}
       initial="enter"
@@ -236,6 +239,7 @@ function PageTransition({ children, direction }) {
       className="w-full h-full p-4 sm:p-6"
     >
       {children}
-    </motion.div>
+    </MotionDiv>
   );
 }
+
