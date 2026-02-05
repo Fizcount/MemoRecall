@@ -12,6 +12,10 @@ import {
 } from "firebase/firestore";
 import AddNoteModal from "../components/AddNoteModal";
 
+// --- 1. Import Joyride & Config ---
+import Joyride, { STATUS } from "react-joyride";
+import { notesPageSteps, defaultTourOptions } from "../utils/tourData";
+
 export default function Notes() {
   const [notes, setNotes] = useState([]);
   const [openAdd, setOpenAdd] = useState(false);
@@ -25,6 +29,9 @@ export default function Notes() {
   // State Delete Modal
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // --- 2. State Tour ---
+  const [runTour, setRunTour] = useState(false);
 
   const navigate = useNavigate();
   const currentUser = auth.currentUser;
@@ -66,6 +73,71 @@ export default function Notes() {
     fetchNotes();
   }, [fetchNotes]);
 
+  /* ================= SEARCH & SORT LOGIC ================= */
+  const filteredNotes = useMemo(() => {
+    let result = notes;
+    const qLower = q.trim().toLowerCase();
+
+    if (qLower) {
+      result = result.filter(
+        (n) =>
+          n.text?.toLowerCase().includes(qLower) ||
+          n.category?.toLowerCase().includes(qLower)
+      );
+    }
+
+    return result.sort((a, b) => {
+      const catA = (a.category || "").toLowerCase();
+      const catB = (b.category || "").toLowerCase();
+
+      switch (sortOrder) {
+        case "newest":
+          return (b.createdAt || 0) - (a.createdAt || 0);
+        case "oldest":
+          return (a.createdAt || 0) - (b.createdAt || 0);
+        case "category-a-z":
+          return catA.localeCompare(catB);
+        case "category-z-a":
+          return catB.localeCompare(catA);
+        default:
+          return 0;
+      }
+    });
+  }, [q, notes, sortOrder]);
+
+  /* ================= LOGIKA TOUR DINAMIS (FIX BUG KOSONG) ================= */
+  
+  // 🔥 FIX UTAMA: Filter langkah tour
+  // Jika tidak ada catatan, hapus step yang targetnya "#first-note-card"
+  const dynamicSteps = useMemo(() => {
+    if (filteredNotes.length === 0) {
+      return notesPageSteps.filter(step => step.target !== "#first-note-card");
+    }
+    return notesPageSteps;
+  }, [filteredNotes]);
+
+  useEffect(() => {
+    // Tunggu loading selesai
+    if (!loading) {
+      const hasSeen = localStorage.getItem("hasSeenNotesTour");
+      if (!hasSeen) {
+        setRunTour(false);
+        const timer = setTimeout(() => {
+          setRunTour(true);
+        }, 1000);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [loading]);
+
+  const handleJoyrideCallback = (data) => {
+    const { status } = data;
+    if ([STATUS.FINISHED, STATUS.SKIPPED].includes(status)) {
+      setRunTour(false);
+      localStorage.setItem("hasSeenNotesTour", "true");
+    }
+  };
+
   /* ================= DELETE NOTE ================= */
   const confirmDelete = async () => {
     if (!deleteTarget) return;
@@ -82,59 +154,33 @@ export default function Notes() {
     }
   };
 
-  /* ================= SEARCH & SORT LOGIC (REVISI KATEGORI) ================= */
-  const filteredNotes = useMemo(() => {
-    let result = notes;
-    const qLower = q.trim().toLowerCase();
-
-    // 1. Filter Pencarian
-    if (qLower) {
-      result = result.filter(
-        (n) =>
-          n.text?.toLowerCase().includes(qLower) ||
-          n.category?.toLowerCase().includes(qLower)
-      );
-    }
-
-    // 2. Sorting (Sekarang Berdasarkan Kategori)
-    return result.sort((a, b) => {
-      // Ambil kategori (default ke string kosong jika tidak ada)
-      const catA = (a.category || "").toLowerCase();
-      const catB = (b.category || "").toLowerCase();
-
-      switch (sortOrder) {
-        case "newest":
-          return (b.createdAt || 0) - (a.createdAt || 0);
-        case "oldest":
-          return (a.createdAt || 0) - (b.createdAt || 0);
-        case "category-a-z":
-          return catA.localeCompare(catB); // ✅ Kategori A ke Z (Biologi dulu)
-        case "category-z-a":
-          return catB.localeCompare(catA); // ✅ Kategori Z ke A
-        default:
-          return 0;
-      }
-    });
-  }, [q, notes, sortOrder]);
-
-  // Label Dinamis untuk Tombol Sortir
   const getSortLabel = () => {
     switch (sortOrder) {
-      case "newest":
-        return "Terbaru";
-      case "oldest":
-        return "Terlama";
-      case "category-a-z":
-        return "Kategori A-Z";
-      case "category-z-a":
-        return "Kategori Z-A";
-      default:
-        return "Urutkan";
+      case "newest": return "Terbaru";
+      case "oldest": return "Terlama";
+      case "category-a-z": return "Kategori A-Z";
+      case "category-z-a": return "Kategori Z-A";
+      default: return "Urutkan";
     }
   };
 
+  /* ================= RENDER ================= */
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 sm:px-6 sm:py-8 animate-fade-in">
+      
+      {/* --- 3. KOMPONEN JOYRIDE --- */}
+      <Joyride
+        steps={dynamicSteps} // 🔥 Gunakan steps dinamis, bukan static import
+        run={runTour}
+        continuous={true}
+        showSkipButton={true}
+        showProgress={true}
+        callback={handleJoyrideCallback}
+        
+        // Config Default
+        {...defaultTourOptions}
+      />
+
       {/* ================= HEADER & TOOLBAR ================= */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-8">
         {/* JUDUL */}
@@ -152,8 +198,9 @@ export default function Notes() {
 
         {/* TOOLBAR */}
         <div className="flex items-center gap-2 w-full md:w-auto">
+          
           {/* 1. SEARCH BAR */}
-          <div className="relative flex-1 group">
+          <div id="notes-search" className="relative flex-1 group">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <Icon
                 name="search"
@@ -176,7 +223,7 @@ export default function Notes() {
           </div>
 
           {/* 2. CUSTOM SORT BUTTON (Menu Kategori) */}
-          <div className="relative" ref={sortRef}>
+          <div id="notes-sort" className="relative" ref={sortRef}>
             <button
               onClick={() => setShowSortMenu(!showSortMenu)}
               className={`
@@ -191,13 +238,11 @@ export default function Notes() {
               title="Urutkan"
             >
               <Icon name="sort" className="w-5 h-5" />
-              {/* Tampilkan Label Aktif di Desktop biar jelas */}
               <span className="hidden sm:inline text-xs font-semibold">
                 {getSortLabel()}
               </span>
             </button>
 
-            {/* CUSTOM DROPDOWN MENU */}
             {showSortMenu && (
               <div className="absolute right-0 mt-2 w-48 bg-white/90 backdrop-blur-xl border border-white/50 rounded-xl shadow-xl z-50 overflow-hidden animate-fade-in-up origin-top-right">
                 <div className="p-1">
@@ -235,6 +280,7 @@ export default function Notes() {
 
           {/* 3. ADD BUTTON */}
           <button
+            id="notes-add-btn"
             onClick={() => setOpenAdd(true)}
             className="
               h-10 px-3 sm:px-4 rounded-xl
@@ -280,9 +326,12 @@ export default function Notes() {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredNotes.map((n) => (
+          {filteredNotes.map((n, index) => (
             <NoteCard
               key={n.id}
+              // --- ID TARGET 4: Hanya kasih ID ke kartu pertama untuk Tour ---
+              // Jika data ada, kartu ini akan disorot. Jika tidak ada, logic di atas akan skip step ini.
+              id={index === 0 ? "first-note-card" : undefined}
               note={n}
               onClick={() => navigate(`/note/${n.id}`)}
               onDelete={() => setDeleteTarget(n)}
@@ -355,7 +404,7 @@ export default function Notes() {
 
 /* ================= SUB-COMPONENTS ================= */
 
-function NoteCard({ note, onClick, onDelete }) {
+function NoteCard({ note, onClick, onDelete, id }) {
   const dateStr = note.createdAt
     ? new Date(note.createdAt).toLocaleDateString("id-ID", {
         day: "numeric",
@@ -366,6 +415,7 @@ function NoteCard({ note, onClick, onDelete }) {
 
   return (
     <article
+      id={id} // <-- ID DIPASANG DI SINI
       onClick={onClick}
       className="
         group relative flex flex-col justify-between
@@ -403,7 +453,7 @@ function NoteCard({ note, onClick, onDelete }) {
         </div>
         {/* JUDUL */}
         <h3 className="text-base font-bold text-gray-800 mb-2 line-clamp-1 group-hover:text-indigo-700 transition-colors">
-          {note.text?.split("\n")[0].substring(0, 40) || "Catatan Tanpa Judul"}
+          {note.title || note.text?.split("\n")[0].substring(0, 40) || "Catatan Tanpa Judul"}
         </h3>
         <p className="text-xs text-gray-500 line-clamp-3 leading-relaxed">
           {note.text}

@@ -13,17 +13,14 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Halaman Utama pakai Burger Menu, Halaman Detail pakai Back Button
   const mainRoutes = ["/", "/notes", "/features", "/about"];
   const isMainPage = mainRoutes.includes(location.pathname);
 
-  // Tutup menu saat pindah halaman
   useEffect(() => {
     setMenuOpen(false);
     setProfileOpen(false);
   }, [location, setMenuOpen]);
 
-  // Disable scroll saat menu mobile terbuka
   useEffect(() => {
     if (menuOpen) {
       document.body.style.overflow = "hidden";
@@ -32,7 +29,6 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
     }
   }, [menuOpen]);
 
-  // Klik di luar dropdown profil untuk menutupnya
   useEffect(() => {
     function handleClickOutside(e) {
       if (profileRef.current && !profileRef.current.contains(e.target)) {
@@ -43,11 +39,12 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [profileOpen]);
 
+  // Tambahkan property 'icon' pada navLinks
   const navLinks = [
-    { path: "/", label: "Home" },
-    { path: "/notes", label: "Notes" },
-    { path: "/features", label: "Features" }, // Tetap dipertahankan
-    { path: "/about", label: "About" }, // Tetap dipertahankan
+    { path: "/", label: "Beranda", icon: "home" },
+    { path: "/notes", label: "Catatan", icon: "book" },
+    { path: "/features", label: "Fitur", icon: "sparkles" },
+    { path: "/about", label: "Tentang", icon: "info" },
   ];
 
   const profileLinks = [
@@ -58,13 +55,12 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
 
   const closeMenu = () => setMenuOpen(false);
 
-  // --- 🔥 PERBAIKAN FUNGSI LOGOUT (Agar pasti ke Login) ---
   const handleLogout = async () => {
     try {
       await logout();
       setProfileOpen(false);
       closeMenu();
-      navigate("/login", { replace: true }); // <--- INI KUNCINYA
+      navigate("/login", { replace: true });
     } catch (error) {
       console.error("Gagal logout:", error);
     }
@@ -77,9 +73,7 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
       <header className="fixed top-0 left-0 right-0 z-20 backdrop-blur-xl bg-white/30 border-b border-white/30 shadow-sm transition-all duration-300">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3">
           <div className="flex items-center justify-between">
-            {/* KIRI: LOGO & BACK BUTTON (DESKTOP) */}
             <div className="flex items-center gap-3">
-              {/* Back Button Desktop */}
               {!isMainPage && (
                 <button
                   onClick={() => navigate(-1)}
@@ -102,7 +96,6 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
                 </button>
               )}
 
-              {/* LOGO */}
               <Link to="/" className="flex items-center gap-3 group relative">
                 <div className="w-10 h-10 flex items-center justify-center overflow-hidden">
                   <img
@@ -117,19 +110,18 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
               </Link>
             </div>
 
-            {/* DESKTOP NAV */}
-            <nav className="hidden sm:flex items-center gap-6">
+            <nav className="hidden sm:flex items-center gap-4">
               {navLinks.map((link) => (
                 <NavLink
                   key={link.path}
                   to={link.path}
                   label={link.label}
+                  icon={link.icon} // Pass icon name
                   activePath={location.pathname}
                 />
               ))}
 
-              {/* Avatar Dropdown */}
-              <div className="relative" ref={profileRef}>
+              <div className="relative ml-2" ref={profileRef}>
                 <div
                   onClick={() => setProfileOpen((v) => !v)}
                   className="w-9 h-9 rounded-full cursor-pointer border border-white/50 shadow-inner hover:scale-105 transition overflow-hidden bg-gray-200 ring-2 ring-transparent hover:ring-indigo-200"
@@ -147,13 +139,8 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
                   )}
                 </div>
 
-                {/* Dropdown Content */}
                 <div
-                  className={`absolute right-0 mt-3 w-56 rounded-xl bg-white/80 backdrop-blur-xl border border-white/60 shadow-xl overflow-hidden transition-all duration-200 origin-top-right z-30 ${
-                    profileOpen
-                      ? "opacity-100 scale-100"
-                      : "opacity-0 scale-95 pointer-events-none"
-                  }`}
+                  className={`absolute right-0 mt-3 w-56 rounded-xl bg-white/80 backdrop-blur-xl border border-white/60 shadow-xl overflow-hidden transition-all duration-200 origin-top-right z-30 ${profileOpen ? "opacity-100 scale-100" : "opacity-0 scale-95 pointer-events-none"}`}
                 >
                   <div className="px-4 py-3 border-b border-gray-100/50 bg-white/40">
                     <p className="text-xs text-gray-500 font-medium">
@@ -189,10 +176,8 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
                       </div>
                     ))}
                     <div className="border-t border-gray-100/50 my-1"></div>
-
-                    {/* BUTTON LOGOUT (DESKTOP) */}
                     <button
-                      onClick={handleLogout} // 🔥 Panggil fungsi perbaikan
+                      onClick={handleLogout}
                       className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50/50 transition flex items-center gap-3"
                     >
                       <Icon name="logout" className="w-4 h-4" /> Logout
@@ -202,7 +187,6 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
               </div>
             </nav>
 
-            {/* MOBILE BUTTON */}
             <div className="sm:hidden">
               {isMainPage ? (
                 <button
@@ -240,20 +224,13 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
 
       <div className="h-[72px] w-full"></div>
 
-      {/* MOBILE DRAWER */}
       <div
-        className={`fixed inset-0 z-[60] bg-black/20 backdrop-blur-[2px] transition-opacity duration-300 sm:hidden ${
-          menuOpen
-            ? "opacity-100 pointer-events-auto"
-            : "opacity-0 pointer-events-none"
-        }`}
+        className={`fixed inset-0 z-[60] bg-black/20 backdrop-blur-[2px] transition-opacity duration-300 sm:hidden ${menuOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}
         onClick={closeMenu}
       />
 
       <div
-        className={`fixed top-0 right-0 z-[70] h-full w-[280px] bg-white/70 backdrop-blur-2xl border-l border-white/40 shadow-2xl shadow-indigo-500/10 transform transition-transform duration-300 ease-in-out sm:hidden flex flex-col ${
-          menuOpen ? "translate-x-0" : "translate-x-full"
-        }`}
+        className={`fixed top-0 right-0 z-[70] h-full w-[280px] bg-white/70 backdrop-blur-2xl border-l border-white/40 shadow-2xl shadow-indigo-500/10 transform transition-transform duration-300 ease-in-out sm:hidden flex flex-col ${menuOpen ? "translate-x-0" : "translate-x-full"}`}
       >
         <div className="flex items-center justify-between p-5 border-b border-white/30">
           <span className="font-bold text-lg text-gray-800 tracking-tight">
@@ -290,6 +267,7 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
                   key={link.path}
                   to={link.path}
                   label={link.label}
+                  icon={link.icon} // Pass icon name
                   activePath={location.pathname}
                   onClick={closeMenu}
                 />
@@ -338,10 +316,8 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
               <p className="text-xs text-indigo-600 font-medium">Free Plan</p>
             </div>
           </div>
-
-          {/* BUTTON LOGOUT (MOBILE) */}
           <button
-            onClick={handleLogout} // 🔥 Panggil fungsi perbaikan
+            onClick={handleLogout}
             className="w-full py-3 rounded-xl bg-red-50/80 hover:bg-red-100 text-red-600 font-medium text-sm transition flex items-center justify-center gap-2 border border-red-100"
           >
             <Icon name="logout" className="w-4 h-4" /> Sign Out
@@ -354,34 +330,42 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
 
 // ================= HELPER COMPONENTS =================
 
-function NavLink({ to, label, activePath }) {
+function NavLink({ to, label, activePath, icon }) {
   const active = activePath === to;
   return (
     <Link
       to={to}
-      className={`text-sm font-medium tracking-wide transition-colors duration-200 px-3 py-2 rounded-lg ${
+      className={`flex items-center gap-2 text-sm font-medium tracking-wide transition-all duration-200 px-3 py-2 rounded-lg ${
         active
-          ? "text-indigo-700 bg-indigo-50/50 font-semibold"
+          ? "text-indigo-700 bg-indigo-50/50 font-semibold shadow-sm"
           : "text-gray-600 hover:text-gray-900 hover:bg-white/40"
       }`}
     >
+      <Icon
+        name={icon}
+        className={`w-4 h-4 ${active ? "text-indigo-600" : "text-gray-400"}`}
+      />
       {label}
     </Link>
   );
 }
 
-function MobileNavLink({ to, label, activePath, onClick }) {
+function MobileNavLink({ to, label, activePath, onClick, icon }) {
   const active = activePath === to;
   return (
     <Link
       to={to}
       onClick={onClick}
-      className={`flex w-full items-center px-4 py-3 text-sm font-medium rounded-xl transition-all duration-200 ${
+      className={`flex w-full items-center gap-3 px-4 py-3 text-sm font-medium rounded-xl transition-all duration-200 ${
         active
           ? "bg-white/80 text-indigo-700 shadow-sm border border-white/50"
           : "text-gray-600 hover:bg-white/40 hover:text-gray-900"
       }`}
     >
+      <Icon
+        name={icon}
+        className={`w-5 h-5 ${active ? "text-indigo-600" : "text-gray-400"}`}
+      />
       {label}
     </Link>
   );
@@ -389,6 +373,38 @@ function MobileNavLink({ to, label, activePath, onClick }) {
 
 function Icon({ name, className }) {
   const icons = {
+    home: (
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+        d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
+      />
+    ),
+    book: (
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+        d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
+      />
+    ),
+    sparkles: (
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+        d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
+      />
+    ),
+    info: (
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+        d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+      />
+    ),
     user: (
       <path
         strokeLinecap="round"

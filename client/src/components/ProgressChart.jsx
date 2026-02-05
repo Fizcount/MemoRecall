@@ -55,7 +55,6 @@ export default function ProgressChart({ tests = [], note }) {
             </h3>
             <p className="text-xs text-gray-500 mt-1 ml-4">Prediksi retensi memori (Ebbinghaus)</p>
           </div>
-          {/* Indikator Status Review */}
           {note?.nextReviewAt && (
             <div className={`px-3 py-1 rounded-full text-xs font-semibold ${isReviewOverdue ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600'}`}>
               {isReviewOverdue ? "Perlu Review!" : "Aman"}
@@ -90,7 +89,7 @@ export default function ProgressChart({ tests = [], note }) {
             </ResponsiveContainer>
           ) : (
             <div className="h-full flex flex-col items-center justify-center text-center text-gray-400 p-4 border-2 border-dashed border-gray-100 rounded-2xl">
-              <span className="text-2xl mb-2">🧠</span>
+              <BrainIcon className="w-8 h-8 mb-2 text-gray-300" />
               <p className="text-sm">Selesaikan satu tes untuk melihat kurva ingatanmu.</p>
             </div>
           )}
@@ -125,7 +124,6 @@ export default function ProgressChart({ tests = [], note }) {
             </h3>
             <p className="text-xs text-gray-500 mt-1 ml-4">Perkembangan nilai tes pemahaman</p>
           </div>
-          {/* Average Score Badge */}
           {performanceData.length > 0 && (
             <div className="text-right">
               <span className="block text-2xl font-bold text-emerald-600">
@@ -162,14 +160,13 @@ export default function ProgressChart({ tests = [], note }) {
             </ResponsiveContainer>
           ) : (
             <div className="h-full flex flex-col items-center justify-center text-center text-gray-400 p-4 border-2 border-dashed border-gray-100 rounded-2xl">
-              <span className="text-2xl mb-2">📈</span>
+              <ChartBarIcon className="w-8 h-8 mb-2 text-gray-300" />
               <p className="text-sm">Belum ada tes yang dikerjakan.</p>
             </div>
           )}
         </div>
         
-        {/* Footer Filler (Optional) */}
-        <div className="mt-4 pt-4 border-t border-gray-100 text-xs text-gray-400 text-center">
+        <div className="mt-4 pt-4 border-t border-gray-100 text-xs text-gray-400 text-center italic">
           Konsistensi adalah kunci ingatan jangka panjang.
         </div>
       </div>
@@ -178,6 +175,20 @@ export default function ProgressChart({ tests = [], note }) {
   );
 }
 
+/* ================= ICONS (SVG) ================= */
+
+const BrainIcon = ({ className }) => (
+  <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3M3.343 15.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+  </svg>
+);
+
+const ChartBarIcon = ({ className }) => (
+  <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+  </svg>
+);
+
 /* ================= CUSTOM TOOLTIP ================= */
 function CustomTooltip({ active, payload, label, score }) {
   if (active && payload && payload.length) {
@@ -185,7 +196,7 @@ function CustomTooltip({ active, payload, label, score }) {
       <div className="bg-white/90 backdrop-blur-sm p-3 border border-gray-100 rounded-xl shadow-lg text-sm">
         <p className="font-bold text-gray-800 mb-1">{label}</p>
         <p className={`${score ? 'text-emerald-600' : 'text-indigo-600'} font-semibold`}>
-          {score ? `Skor: ${payload[0].value}` : `Retensi: ${payload[0].value}%`}
+          {score ? `Skor: ${payload[0].value}%` : `Retensi: ${payload[0].value}%`}
         </p>
         {score && payload[0].payload.date && (
            <p className="text-[10px] text-gray-400 mt-1">{payload[0].payload.date}</p>

@@ -16,7 +16,7 @@ import Settings from "./pages/Settings";
 import Login from "./pages/login";
 import About from "./pages/About";
 import Help from "./pages/help";
-import Onboarding from "./pages/Onboarding"; // Pastikan file ini ada
+import Onboarding from "./pages/Onboarding";
 
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
@@ -31,11 +31,9 @@ export default function App() {
   const [direction, setDirection] = useState(0);
 
   // --- LOGIKA ONBOARDING ---
-  // Cek saat aplikasi dimuat: Jika belum login & belum pernah lihat onboarding, lempar ke /onboarding
   useEffect(() => {
     const hasSeenOnboarding = localStorage.getItem("hasSeenOnboarding");
 
-    // Hanya redirect jika user di halaman Login atau Root, dan belum lihat onboarding
     if (
       !user &&
       !hasSeenOnboarding &&
@@ -45,16 +43,10 @@ export default function App() {
     }
   }, [user, navigate, location.pathname]);
 
-  // Cek apakah user sedang di Landing Page
   const isLandingPage = location.pathname === "/login";
-
-  // 1. LOGIKA NAVBAR: Sembunyikan Navbar Global di Landing Page & Onboarding
   const isHideNavbar = ["/login", "/onboarding"].includes(location.pathname);
-
-  // 2. LOGIKA FOOTER: Footer Global tetap MUNCUL di login, cuma sembunyi di onboarding
   const isHideFooter = ["/onboarding"].includes(location.pathname);
 
-  // Urutan Halaman untuk logika Swipe
   const pageOrder = ["/", "/notes", "/features", "/about"];
 
   const handlers = useSwipeable({
@@ -86,19 +78,16 @@ export default function App() {
       {...handlers}
       className={`min-h-screen flex flex-col overflow-hidden transition-colors duration-500 ${
         isLandingPage
-          ? "bg-white" // Background polos untuk landing page
+          ? "bg-white"
           : "bg-gradient-to-br from-indigo-100 to-pink-100"
       }`}
     >
-      {/* Navbar Global (Hidden di Login & Onboarding) */}
       {user && !isHideNavbar && (
         <Navbar menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
       )}
 
-      {/* Main Content */}
       <main
         className={`flex-grow relative ${
-          // Onboarding & Login pakai w-full agar tidak ada gap kiri-kanan
           isHideNavbar ? "w-full" : "max-w-6xl mx-auto w-full"
         }`}
       >
@@ -129,11 +118,14 @@ export default function App() {
                 </PageTransition>
               }
             />
+            {/* Fitur & Tentang sekarang dilindungi ProtectedRoute */}
             <Route
               path="/features"
               element={
                 <PageTransition direction={direction}>
-                  <Features />
+                  <ProtectedRoute>
+                    <Features />
+                  </ProtectedRoute>
                 </PageTransition>
               }
             />
@@ -141,7 +133,9 @@ export default function App() {
               path="/about"
               element={
                 <PageTransition direction={direction}>
-                  <About />
+                  <ProtectedRoute>
+                    <About />
+                  </ProtectedRoute>
                 </PageTransition>
               }
             />
@@ -189,13 +183,11 @@ export default function App() {
         </AnimatePresence>
       </main>
 
-      {/* Footer Global (Hidden di Onboarding) */}
       {!isHideFooter && <Footer />}
     </div>
   );
 }
 
-// ... (Bagian Logic Animasi di bawah tetap sama)
 function useIsMobile() {
   const [isMobile, setIsMobile] = useState(window.innerWidth < 640);
   useEffect(() => {

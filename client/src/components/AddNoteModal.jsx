@@ -1,12 +1,16 @@
 // src/components/AddNoteModal.jsx
-import { useState, useRef } from "react";
+import { Fragment, useState, useEffect, useRef } from "react";
+import { Dialog, Transition, Switch } from "@headlessui/react";
+import { useNavigate } from "react-router-dom";
 import { addDoc, collection } from "firebase/firestore";
 import { db, auth } from "../services/firebaseConfig";
 import { generateAI } from "../services/aiService";
 import { aiQueue } from "../utils/aiQueue";
 import { extractTextFromPDF } from "../utils/pdfHelper";
 import SmartNoteInput from "./SmartNoteInput";
-import { useNavigate } from "react-router-dom";
+
+import Joyride, { STATUS } from "react-joyride";
+import { modalSteps, defaultTourOptions } from "../utils/tourData";
 
 export default function AddNoteModal({ open, onClose, fetchNotes }) {
   const [text, setText] = useState("");
@@ -14,21 +18,44 @@ export default function AddNoteModal({ open, onClose, fetchNotes }) {
   const [isExtracting, setIsExtracting] = useState(false);
   const [error, setError] = useState("");
 
+  const [isAutoMode, setIsAutoMode] = useState(true);
+  const [manualTitle, setManualTitle] = useState("");
+  const [manualCategory, setManualCategory] = useState("");
+  const [manualIcon, setManualIcon] = useState("");
+
+  const [runModalTour, setRunModalTour] = useState(false);
   const fileInputRef = useRef(null);
   const navigate = useNavigate();
 
-  if (!open) return null;
+  useEffect(() => {
+    if (open) {
+      const hasSeen = localStorage.getItem("hasSeenModalTour");
+      if (!hasSeen) {
+        setRunModalTour(false);
+        const timer = setTimeout(() => setRunModalTour(true), 600);
+        return () => clearTimeout(timer);
+      }
+    } else {
+      setRunModalTour(false);
+      setText("");
+      setIsAutoMode(true);
+      setManualTitle("");
+      setManualCategory("");
+      setManualIcon("");
+    }
+  }, [open]);
 
-  /* ================= HANDLERS ================= */
+  const handleJoyrideCallback = (data) => {
+    const { status } = data;
+    if ([STATUS.FINISHED, STATUS.SKIPPED].includes(status)) {
+      setRunModalTour(false);
+      localStorage.setItem("hasSeenModalTour", "true");
+    }
+  };
+
   const handleFileUpload = async (e) => {
     const file = e.target.files[0];
-    if (!file) return;
-
-    if (file.type !== "application/pdf") {
-      setError("Mohon upload file dengan format PDF.");
-      return;
-    }
-
+    if (!file || file.type !== "application/pdf") return;
     try {
       setIsExtracting(true);
       setError("");
@@ -36,51 +63,48 @@ export default function AddNoteModal({ open, onClose, fetchNotes }) {
       setText((prev) => (prev ? prev + "\n\n" + extractedText : extractedText));
       e.target.value = null;
     } catch (err) {
-      console.error(err);
-      setError("Gagal membaca PDF. Pastikan file tidak dikunci.");
+      setError("Gagal membaca PDF.");
     } finally {
       setIsExtracting(false);
     }
   };
 
   const save = async () => {
-    if (!text.trim()) {
-      setError("Catatan tidak boleh kosong.");
-      return;
-    }
-    if (!auth.currentUser) {
-      setError("Silakan login terlebih dahulu.");
-      return;
-    }
+    if (!text.trim()) return setError("Catatan tidak boleh kosong.");
+    if (!auth.currentUser) return setError("Silakan login.");
 
     try {
       setLoading(true);
       setError("");
+      let finalTitle = "",
+        finalCategory = "General",
+        finalIcon = "📝";
 
-      const prompt = `
-        Analisis teks catatan berikut. Berikan output JSON murni tanpa markdown.
-        Tentukan:
-        1. "category": Kategori singkat (max 2 kata).
-        2. "icon": Satu emoji/simbol yang cocok.
-        Teks: "${text.substring(0, 500)}..."
-      `;
-
-      const rawResponse = await aiQueue.enqueue(() =>
-        generateAI({ type: "classify", prompt: prompt })
-      );
-
-      let parsed = { category: "General", icon: "📝" };
-      try {
-        const cleanJson = rawResponse.replace(/```json|```/g, "").trim();
-        parsed = JSON.parse(cleanJson);
-      } catch (e) {
-        console.warn("AI JSON parse fail, using default", e);
+      if (isAutoMode) {
+        const prompt = `Analisis teks catatan berikut. Berikan output JSON murni. Tentukan: 1. "title", 2. "category", 3. "icon". Teks: "${text.substring(0, 800)}..."`;
+        const rawResponse = await aiQueue.enqueue(() =>
+          generateAI({ type: "classify", prompt }),
+        );
+        try {
+          const cleanJson = rawResponse.replace(/```json|```/g, "").trim();
+          const parsed = JSON.parse(cleanJson);
+          finalTitle = parsed.title || "Catatan Baru";
+          finalCategory = parsed.category || "General";
+          finalIcon = parsed.icon || "📝";
+        } catch (e) {
+          finalTitle = "Catatan Baru";
+        }
+      } else {
+        finalTitle = manualTitle.trim() || "Catatan Tanpa Judul";
+        finalCategory = manualCategory.trim() || "Manual";
+        finalIcon = manualIcon.trim() || "📝";
       }
 
       const docRef = await addDoc(collection(db, "notes"), {
         text: text.trim(),
-        category: parsed.category || "General",
-        icon: parsed.icon || "📝",
+        title: finalTitle,
+        category: finalCategory,
+        icon: finalIcon,
         createdAt: Date.now(),
         quizzes: [],
         understandingTests: [],
@@ -90,172 +114,237 @@ export default function AddNoteModal({ open, onClose, fetchNotes }) {
         lastReviewedAt: null,
       });
 
-      setText("");
       if (fetchNotes) fetchNotes();
       onClose();
       navigate(`/note/${docRef.id}`);
-    } catch (err) {
-      console.error(err);
-      setError("Gagal menyimpan. Coba lagi nanti.");
     } finally {
       setLoading(false);
     }
   };
 
-  /* ================= RENDER ================= */
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity"
-        onClick={onClose}
-      />
+    <Transition.Root show={open} as={Fragment}>
+      <Dialog as="div" className="relative z-50" onClose={onClose}>
+        <Transition.Child
+          as={Fragment}
+          enter="ease-out duration-300"
+          enterFrom="opacity-0"
+          enterTo="opacity-100"
+          leave="ease-in duration-200"
+          leaveFrom="opacity-100"
+          leaveTo="opacity-0"
+        >
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm transition-opacity" />
+        </Transition.Child>
 
-      {/* Modal Card */}
-      <div
-        className="
-        relative w-full max-w-2xl 
-        bg-white/80 backdrop-blur-2xl 
-        border border-white/60 
-        rounded-3xl shadow-2xl 
-        overflow-hidden
-        flex flex-col max-h-[90vh]
-        animate-scaleIn
-      "
-      >
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-gray-100/50 flex justify-between items-center bg-white/40">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-indigo-50 rounded-xl text-indigo-600">
-              <DocumentPlusIcon />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-gray-800">Catatan Baru</h3>
-              <p className="text-xs text-gray-500">
-                Tulis ide atau upload PDF untuk dianalisis AI
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100/80 transition text-gray-400 hover:text-gray-600"
-          >
-            <XMarkIcon />
-          </button>
-        </div>
-
-        {/* Body (Scrollable) */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-4">
-          {/* Upload Area */}
-          <div className="flex justify-end">
-            <input
-              type="file"
-              accept=".pdf"
-              ref={fileInputRef}
-              onChange={handleFileUpload}
-              className="hidden"
-            />
-            <button
-              onClick={() => fileInputRef.current.click()}
-              disabled={isExtracting || loading}
-              className={`
-                group relative overflow-hidden
-                flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold
-                transition-all duration-300
-                ${
-                  isExtracting
-                    ? "bg-indigo-50 text-indigo-400 cursor-wait"
-                    : "bg-indigo-50 text-indigo-600 hover:bg-indigo-100 hover:shadow-md hover:-translate-y-0.5"
-                }
-              `}
+        <div className="fixed inset-0 z-10 overflow-y-auto">
+          <div className="flex min-h-full items-center justify-center p-4 text-center">
+            <Transition.Child
+              as={Fragment}
+              enter="ease-out duration-300"
+              enterFrom="opacity-0 translate-y-4 sm:scale-95"
+              enterTo="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leaveFrom="opacity-100 translate-y-0 sm:scale-100"
+              leaveTo="opacity-0 translate-y-4 sm:scale-95"
             >
-              {isExtracting ? (
-                <>
-                  <SpinnerIcon className="text-indigo-600" />
-                  <span className="animate-pulse">Mengekstrak PDF...</span>
-                </>
-              ) : (
-                <>
-                  <CloudArrowUpIcon />
-                  <span>Upload PDF</span>
-                </>
-              )}
-            </button>
+              <Dialog.Panel
+                id="modal-content"
+                className="relative transform overflow-hidden rounded-3xl bg-white text-left shadow-2xl transition-all sm:my-8 w-full sm:max-w-2xl border border-white/60"
+              >
+                <Joyride
+                  steps={modalSteps}
+                  run={runModalTour}
+                  continuous
+                  showSkipButton
+                  showProgress
+                  callback={handleJoyrideCallback}
+                  {...defaultTourOptions}
+                  spotlightPadding={5}
+                  floaterProps={{ disableAnimation: true }}
+                />
+
+                {/* Header */}
+                <div className="px-6 py-4 border-b border-gray-100/50 flex justify-between items-center bg-gray-50/50">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-indigo-50 rounded-xl text-indigo-600">
+                      <DocumentPlusIcon />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-bold text-gray-800">
+                        Catatan Baru
+                      </h3>
+                      <p className="text-xs text-gray-500">
+                        {isAutoMode
+                          ? "AI akan melengkapi detailnya"
+                          : "Mode manual aktif"}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={onClose}
+                    className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-200 transition text-gray-400"
+                  >
+                    <XMarkIcon />
+                  </button>
+                </div>
+
+                {/* Body */}
+                <div className="p-6 space-y-4">
+                  {/* --- TOP ACTIONS: COMPACT & SEJAJAR --- */}
+                  <div className="flex items-center justify-between gap-4">
+                    {/* TOGGLE AREA - COMPACT */}
+                    <div
+                      id="mode-switch-area"
+                      className="flex items-center gap-3 bg-gray-50 px-3 py-2 rounded-xl border border-gray-200/60"
+                    >
+                      <Switch
+                        checked={isAutoMode}
+                        onChange={setIsAutoMode}
+                        className={`${isAutoMode ? "bg-indigo-600" : "bg-gray-300"} relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none`}
+                      >
+                        <span
+                          className={`${isAutoMode ? "translate-x-5" : "translate-x-1"} inline-block h-3 w-3 transform rounded-full bg-white transition-transform`}
+                        />
+                      </Switch>
+                      <span className="text-xs font-bold text-gray-700 whitespace-nowrap">
+                        {isAutoMode ? "Otomatis" : "Manual"}
+                      </span>
+                    </div>
+
+                    {/* UPLOAD BUTTON - COMPACT */}
+                    <div className="flex-shrink-0">
+                      <input
+                        type="file"
+                        accept=".pdf"
+                        ref={fileInputRef}
+                        onChange={handleFileUpload}
+                        className="hidden"
+                      />
+                      <button
+                        id="ai-features"
+                        onClick={() => fileInputRef.current.click()}
+                        disabled={isExtracting || loading}
+                        className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-sm border border-gray-100 bg-white text-indigo-600 hover:bg-indigo-50 active:scale-95"
+                      >
+                        {isExtracting ? (
+                          <span className="animate-pulse">Extracting...</span>
+                        ) : (
+                          <>
+                            <CloudArrowUpIcon className="w-4 h-4" />
+                            <span>Upload PDF</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* --- MANUAL FORM --- */}
+                  <Transition
+                    show={!isAutoMode}
+                    as={Fragment}
+                    enter="transition ease-out duration-200"
+                    enterFrom="opacity-0 -translate-y-2 scale-95"
+                    enterTo="opacity-100 translate-y-0 scale-100"
+                    leave="transition ease-in duration-150"
+                    leaveFrom="opacity-100 translate-y-0 scale-100"
+                    leaveTo="opacity-0 -translate-y-2 scale-95"
+                  >
+                    <div className="grid grid-cols-6 gap-3 bg-gray-50/50 p-4 rounded-2xl border border-gray-100">
+                      <div className="col-span-6 sm:col-span-3">
+                        <label className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">
+                          Judul
+                        </label>
+                        <input
+                          type="text"
+                          value={manualTitle}
+                          onChange={(e) => setManualTitle(e.target.value)}
+                          placeholder="Judul catatan..."
+                          className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-200 outline-none font-semibold text-gray-700"
+                        />
+                      </div>
+                      <div className="col-span-4 sm:col-span-2">
+                        <label className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">
+                          Kategori
+                        </label>
+                        <input
+                          type="text"
+                          value={manualCategory}
+                          onChange={(e) => setManualCategory(e.target.value)}
+                          placeholder="Biologi, IT..."
+                          className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-200 outline-none"
+                        />
+                      </div>
+                      <div className="col-span-2 sm:col-span-1 text-center">
+                        <label className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">
+                          Ikon
+                        </label>
+                        <input
+                          type="text"
+                          value={manualIcon}
+                          onChange={(e) => setManualIcon(e.target.value)}
+                          maxLength={2}
+                          placeholder="📝"
+                          className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm text-center focus:ring-2 focus:ring-indigo-200 outline-none"
+                        />
+                      </div>
+                    </div>
+                  </Transition>
+
+                  {/* Editor Area */}
+                  <div
+                    id="input-content"
+                    className="bg-white border border-gray-200 rounded-2xl shadow-sm focus-within:ring-2 focus-within:ring-indigo-100 transition-all"
+                  >
+                    <SmartNoteInput
+                      value={text}
+                      onChange={(val) => {
+                        setText(val);
+                        if (error) setError("");
+                      }}
+                      placeholder="Mulai mengetik atau paste materi di sini..."
+                      className="bg-transparent w-full p-4 outline-none resize-none text-gray-700 placeholder-gray-400 min-h-[220px]"
+                    />
+                  </div>
+
+                  {error && (
+                    <div className="text-xs text-red-600 font-medium bg-red-50 p-3 rounded-xl border border-red-100 flex items-center gap-2">
+                      <ExclamationIcon /> {error}
+                    </div>
+                  )}
+                </div>
+
+                {/* Footer */}
+                <div className="px-6 py-4 bg-gray-50/50 border-t border-gray-100/50 flex justify-end gap-3 items-center">
+                  <button
+                    onClick={onClose}
+                    className="px-5 py-2 text-sm text-gray-500 font-bold hover:text-gray-700 transition"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    id="btn-save"
+                    onClick={save}
+                    disabled={loading || isExtracting}
+                    className={`flex items-center gap-2 px-6 py-2 rounded-xl text-sm font-bold text-white shadow-lg transition-all active:scale-95 ${loading || isExtracting ? "bg-indigo-400 cursor-not-allowed" : "bg-indigo-600 hover:bg-indigo-700"}`}
+                  >
+                    {loading ? (
+                      <SpinnerIcon className="text-white" />
+                    ) : (
+                      <span>Simpan</span>
+                    )}
+                  </button>
+                </div>
+              </Dialog.Panel>
+            </Transition.Child>
           </div>
-
-          {/* Editor Area */}
-          <div className="bg-white/60 border border-white/50 rounded-2xl shadow-sm focus-within:ring-2 focus-within:ring-indigo-100 transition-all">
-            <SmartNoteInput
-              value={text}
-              onChange={(val) => {
-                setText(val);
-                if (error) setError("");
-              }}
-              placeholder="Mulai mengetik atau paste materi di sini..."
-              className="bg-transparent"
-            />
-          </div>
-
-          {error && (
-            <div className="flex items-center gap-2 text-xs text-red-600 font-medium bg-red-50 p-3 rounded-lg border border-red-100">
-              <ExclamationIcon /> {error}
-            </div>
-          )}
         </div>
-
-        {/* Footer */}
-        <div className="px-6 py-4 bg-gray-50/50 border-t border-gray-100/50 flex justify-end gap-3 items-center backdrop-blur-md">
-          <button
-            onClick={onClose}
-            className="px-5 py-2.5 text-sm text-gray-600 font-semibold hover:bg-gray-200/50 rounded-xl transition"
-          >
-            Batal
-          </button>
-
-          <button
-            onClick={save}
-            disabled={loading || isExtracting}
-            className={`
-              flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg shadow-indigo-200
-              transition-all active:scale-95
-              ${
-                loading || isExtracting
-                  ? "bg-indigo-400 cursor-not-allowed"
-                  : "bg-indigo-600 hover:bg-indigo-700 hover:shadow-indigo-300"
-              }
-            `}
-          >
-            {loading ? (
-              <>
-                <SpinnerIcon className="text-white" />
-                <span>AI Analyzing...</span>
-              </>
-            ) : (
-              <>
-                <span>Simpan Catatan</span>
-                <ArrowRightIcon />
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* Animation Styles */}
-      <style>{`
-        @keyframes scaleIn {
-          from { opacity: 0; transform: scale(0.95) translateY(10px); }
-          to { opacity: 1; transform: scale(1) translateY(0); }
-        }
-        .animate-scaleIn {
-          animation: scaleIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-      `}</style>
-    </div>
+      </Dialog>
+    </Transition.Root>
   );
 }
 
 /* ================= ICONS (SVG) ================= */
-
 const DocumentPlusIcon = () => (
   <svg
     className="w-6 h-6"
@@ -271,10 +360,9 @@ const DocumentPlusIcon = () => (
     />
   </svg>
 );
-
-const CloudArrowUpIcon = () => (
+const CloudArrowUpIcon = ({ className }) => (
   <svg
-    className="w-5 h-5"
+    className={className}
     fill="none"
     viewBox="0 0 24 24"
     stroke="currentColor"
@@ -287,10 +375,9 @@ const CloudArrowUpIcon = () => (
     />
   </svg>
 );
-
 const XMarkIcon = () => (
   <svg
-    className="w-6 h-6"
+    className="w-5 h-5"
     fill="none"
     viewBox="0 0 24 24"
     stroke="currentColor"
@@ -303,7 +390,6 @@ const XMarkIcon = () => (
     />
   </svg>
 );
-
 const ExclamationIcon = () => (
   <svg
     className="w-4 h-4"
@@ -319,7 +405,6 @@ const ExclamationIcon = () => (
     />
   </svg>
 );
-
 const ArrowRightIcon = () => (
   <svg
     className="w-4 h-4"
@@ -335,7 +420,6 @@ const ArrowRightIcon = () => (
     />
   </svg>
 );
-
 const SpinnerIcon = ({ className }) => (
   <svg
     className={`animate-spin h-4 w-4 ${className}`}
