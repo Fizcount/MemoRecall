@@ -35,7 +35,7 @@ export default function App() {
     const hasSeenOnboarding = localStorage.getItem("hasSeenOnboarding");
 
     if (
-      !user &&
+      user &&
       !hasSeenOnboarding &&
       (location.pathname === "/" || location.pathname === "/login")
     ) {
