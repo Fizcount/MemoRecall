@@ -46,8 +46,8 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
   const navLinks = [
     { path: "/", label: "Home" },
     { path: "/notes", label: "Notes" },
-    { path: "/features", label: "Features" },
-    { path: "/about", label: "About" },
+    { path: "/features", label: "Features" }, // Tetap dipertahankan
+    { path: "/about", label: "About" }, // Tetap dipertahankan
   ];
 
   const profileLinks = [
@@ -58,14 +58,22 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
 
   const closeMenu = () => setMenuOpen(false);
 
+  // --- 🔥 PERBAIKAN FUNGSI LOGOUT (Agar pasti ke Login) ---
+  const handleLogout = async () => {
+    try {
+      await logout();
+      setProfileOpen(false);
+      closeMenu();
+      navigate("/login", { replace: true }); // <--- INI KUNCINYA
+    } catch (error) {
+      console.error("Gagal logout:", error);
+    }
+  };
+
   if (!user) return null;
 
   return (
     <>
-      {/* PERBAIKAN Z-INDEX: 
-        Diubah ke z-20. 
-        Hierarki: Konten (0) < Navbar (20) < Flashcard/Modal (50++)
-      */}
       <header className="fixed top-0 left-0 right-0 z-20 backdrop-blur-xl bg-white/30 border-b border-white/30 shadow-sm transition-all duration-300">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3">
           <div className="flex items-center justify-between">
@@ -94,7 +102,7 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
                 </button>
               )}
 
-              {/* LOGO - Hapus z-50 berlebih, cukup relative */}
+              {/* LOGO */}
               <Link to="/" className="flex items-center gap-3 group relative">
                 <div className="w-10 h-10 flex items-center justify-center overflow-hidden">
                   <img
@@ -139,7 +147,7 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
                   )}
                 </div>
 
-                {/* Dropdown Content - z-30 agar di atas header tapi di bawah modal */}
+                {/* Dropdown Content */}
                 <div
                   className={`absolute right-0 mt-3 w-56 rounded-xl bg-white/80 backdrop-blur-xl border border-white/60 shadow-xl overflow-hidden transition-all duration-200 origin-top-right z-30 ${
                     profileOpen
@@ -181,11 +189,10 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
                       </div>
                     ))}
                     <div className="border-t border-gray-100/50 my-1"></div>
+
+                    {/* BUTTON LOGOUT (DESKTOP) */}
                     <button
-                      onClick={() => {
-                        logout();
-                        setProfileOpen(false);
-                      }}
+                      onClick={handleLogout} // 🔥 Panggil fungsi perbaikan
                       className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50/50 transition flex items-center gap-3"
                     >
                       <Icon name="logout" className="w-4 h-4" /> Logout
@@ -195,10 +202,9 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
               </div>
             </nav>
 
-            {/* MOBILE BUTTON (DYNAMIC) */}
+            {/* MOBILE BUTTON */}
             <div className="sm:hidden">
               {isMainPage ? (
-                // TAMPILKAN BURGER MENU (Di Halaman Utama)
                 <button
                   onClick={() => setMenuOpen(true)}
                   className="flex flex-col justify-center items-center w-10 h-10 gap-1.5 focus:outline-none rounded-lg hover:bg-white/40 transition-colors"
@@ -208,9 +214,8 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
                   <span className="block w-6 h-0.5 bg-gray-800 rounded-full"></span>
                 </button>
               ) : (
-                // TAMPILKAN BACK BUTTON (Di Halaman Detail)
                 <button
-                  onClick={() => navigate(-1)} // Logic Undo/Back
+                  onClick={() => navigate(-1)}
                   className="flex justify-center items-center w-10 h-10 rounded-lg hover:bg-white/40 transition-colors text-gray-700"
                 >
                   <svg
@@ -233,11 +238,9 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
         </div>
       </header>
 
-      {/* SPACER DIV (Penting: Biar konten tidak ketutupan Header Fixed) */}
       <div className="h-[72px] w-full"></div>
 
-      {/* ================= MOBILE SIDE DRAWER ================= */}
-      {/* z-index Drawer dibuat sangat tinggi (60 & 70) agar tetap menutupi navbar (20) jika dibuka */}
+      {/* MOBILE DRAWER */}
       <div
         className={`fixed inset-0 z-[60] bg-black/20 backdrop-blur-[2px] transition-opacity duration-300 sm:hidden ${
           menuOpen
@@ -248,12 +251,9 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
       />
 
       <div
-        className={`
-          fixed top-0 right-0 z-[70] h-full w-[280px] 
-          bg-white/70 backdrop-blur-2xl border-l border-white/40 shadow-2xl shadow-indigo-500/10
-          transform transition-transform duration-300 ease-in-out sm:hidden flex flex-col
-          ${menuOpen ? "translate-x-0" : "translate-x-full"}
-        `}
+        className={`fixed top-0 right-0 z-[70] h-full w-[280px] bg-white/70 backdrop-blur-2xl border-l border-white/40 shadow-2xl shadow-indigo-500/10 transform transition-transform duration-300 ease-in-out sm:hidden flex flex-col ${
+          menuOpen ? "translate-x-0" : "translate-x-full"
+        }`}
       >
         <div className="flex items-center justify-between p-5 border-b border-white/30">
           <span className="font-bold text-lg text-gray-800 tracking-tight">
@@ -338,11 +338,10 @@ export default function Navbar({ menuOpen, setMenuOpen }) {
               <p className="text-xs text-indigo-600 font-medium">Free Plan</p>
             </div>
           </div>
+
+          {/* BUTTON LOGOUT (MOBILE) */}
           <button
-            onClick={() => {
-              logout();
-              closeMenu();
-            }}
+            onClick={handleLogout} // 🔥 Panggil fungsi perbaikan
             className="w-full py-3 rounded-xl bg-red-50/80 hover:bg-red-100 text-red-600 font-medium text-sm transition flex items-center justify-center gap-2 border border-red-100"
           >
             <Icon name="logout" className="w-4 h-4" /> Sign Out
@@ -403,7 +402,7 @@ function Icon({ name, className }) {
         strokeLinecap="round"
         strokeLinejoin="round"
         strokeWidth={2}
-        d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+        d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37.996.608 2.296.07 2.572-1.065z M15 12a3 3 0 11-6 0 3 3 0 016 0z"
       />
     ),
     help: (

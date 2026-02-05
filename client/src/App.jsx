@@ -16,6 +16,7 @@ import Settings from "./pages/Settings";
 import Login from "./pages/login";
 import About from "./pages/About";
 import Help from "./pages/help";
+import Onboarding from "./pages/Onboarding"; // Pastikan file ini ada
 
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
@@ -29,20 +30,39 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [direction, setDirection] = useState(0);
 
-  // Sembunyikan Navbar di halaman Login
-  const hideNavbarRoutes = ["/login", "/onboarding"];
-  const isHideNavbar = hideNavbarRoutes.includes(location.pathname);
+  // --- LOGIKA ONBOARDING ---
+  // Cek saat aplikasi dimuat: Jika belum login & belum pernah lihat onboarding, lempar ke /onboarding
+  useEffect(() => {
+    const hasSeenOnboarding = localStorage.getItem("hasSeenOnboarding");
 
-  // Urutan Halaman untuk logika Swipe Gesture
+    // Hanya redirect jika user di halaman Login atau Root, dan belum lihat onboarding
+    if (
+      !user &&
+      !hasSeenOnboarding &&
+      (location.pathname === "/" || location.pathname === "/login")
+    ) {
+      navigate("/onboarding", { replace: true });
+    }
+  }, [user, navigate, location.pathname]);
+
+  // Cek apakah user sedang di Landing Page
+  const isLandingPage = location.pathname === "/login";
+
+  // 1. LOGIKA NAVBAR: Sembunyikan Navbar Global di Landing Page & Onboarding
+  const isHideNavbar = ["/login", "/onboarding"].includes(location.pathname);
+
+  // 2. LOGIKA FOOTER: Footer Global tetap MUNCUL di login, cuma sembunyi di onboarding
+  const isHideFooter = ["/onboarding"].includes(location.pathname);
+
+  // Urutan Halaman untuk logika Swipe
   const pageOrder = ["/", "/notes", "/features", "/about"];
 
-  // Konfigurasi Swipe (Geser Layar)
   const handlers = useSwipeable({
     onSwipedLeft: () => {
       if (!user) return;
       const currentIndex = pageOrder.indexOf(location.pathname);
       if (currentIndex !== -1 && currentIndex < pageOrder.length - 1) {
-        setDirection(1); // Maju
+        setDirection(1);
         navigate(pageOrder[currentIndex + 1]);
       }
     },
@@ -50,10 +70,10 @@ export default function App() {
       if (!user) return;
       const currentIndex = pageOrder.indexOf(location.pathname);
       if (currentIndex > 0) {
-        setDirection(-1); // Mundur
+        setDirection(-1);
         navigate(pageOrder[currentIndex - 1]);
       } else if (currentIndex === 0) {
-        setMenuOpen(true); // Buka sidebar jika di halaman pertama
+        setMenuOpen(true);
       }
     },
     delta: 50,
@@ -64,21 +84,31 @@ export default function App() {
   return (
     <div
       {...handlers}
-      // 👇 KEMBALI KE ORIGINAL LIGHT MODE (Tanpa dark:...)
-      className="min-h-screen bg-gradient-to-br from-indigo-100 to-pink-100 flex flex-col overflow-hidden transition-colors duration-500"
+      className={`min-h-screen flex flex-col overflow-hidden transition-colors duration-500 ${
+        isLandingPage
+          ? "bg-white" // Background polos untuk landing page
+          : "bg-gradient-to-br from-indigo-100 to-pink-100"
+      }`}
     >
+      {/* Navbar Global (Hidden di Login & Onboarding) */}
       {user && !isHideNavbar && (
         <Navbar menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
       )}
 
       {/* Main Content */}
-      <main className="flex-grow max-w-6xl mx-auto w-full relative">
+      <main
+        className={`flex-grow relative ${
+          // Onboarding & Login pakai w-full agar tidak ada gap kiri-kanan
+          isHideNavbar ? "w-full" : "max-w-6xl mx-auto w-full"
+        }`}
+      >
         <AnimatePresence initial={false} custom={direction}>
           <Routes location={location} key={location.pathname}>
-            {/* Public Route */}
+            {/* Public Routes */}
+            <Route path="/onboarding" element={<Onboarding />} />
             <Route path="/login" element={<Login />} />
 
-            {/* === MAIN PAGES (Dengan Animasi Swipe) === */}
+            {/* Protected Routes */}
             <Route
               path="/"
               element={
@@ -111,14 +141,10 @@ export default function App() {
               path="/about"
               element={
                 <PageTransition direction={direction}>
-                  <ProtectedRoute>
-                    <About />
-                  </ProtectedRoute>
+                  <About />
                 </PageTransition>
               }
             />
-
-            {/* === DETAIL / SUB PAGES (Tanpa Swipe Order) === */}
             <Route
               path="/note/:id"
               element={
@@ -163,41 +189,30 @@ export default function App() {
         </AnimatePresence>
       </main>
 
-      <Footer />
+      {/* Footer Global (Hidden di Onboarding) */}
+      {!isHideFooter && <Footer />}
     </div>
   );
 }
 
-/* ========================================================== */
-/* 👇 LOGIC ANIMASI RESPONSIF (MOBILE vs DESKTOP) 👇 */
-/* ========================================================== */
-
-// 1. Hook Cek Ukuran Layar
+// ... (Bagian Logic Animasi di bawah tetap sama)
 function useIsMobile() {
   const [isMobile, setIsMobile] = useState(window.innerWidth < 640);
-
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 640);
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
-
   return isMobile;
 }
 
-// 2. Animasi Khusus HP (Slide Kiri/Kanan)
 const mobileVariants = {
   enter: (direction) => ({
     x: direction > 0 ? "100%" : "-100%",
     opacity: 0,
     position: "absolute",
   }),
-  center: {
-    zIndex: 1,
-    x: 0,
-    opacity: 1,
-    position: "relative",
-  },
+  center: { zIndex: 1, x: 0, opacity: 1, position: "relative" },
   exit: (direction) => ({
     zIndex: 0,
     x: direction < 0 ? "100%" : "-100%",
@@ -207,32 +222,14 @@ const mobileVariants = {
   }),
 };
 
-// 3. Animasi Khusus Desktop (Fade In/Out Sederhana)
 const desktopVariants = {
-  enter: {
-    opacity: 0,
-    x: 0,
-    position: "absolute",
-  },
-  center: {
-    zIndex: 1,
-    opacity: 1,
-    x: 0,
-    position: "relative",
-  },
-  exit: {
-    zIndex: 0,
-    opacity: 0,
-    x: 0,
-    position: "absolute",
-    top: 0,
-  },
+  enter: { opacity: 0, x: 0, position: "absolute" },
+  center: { zIndex: 1, opacity: 1, x: 0, position: "relative" },
+  exit: { zIndex: 0, opacity: 0, x: 0, position: "absolute", top: 0 },
 };
 
-// 4. Wrapper Component untuk Animasi
 function PageTransition({ children, direction }) {
   const isMobile = useIsMobile();
-
   return (
     <motion.div
       custom={direction}
