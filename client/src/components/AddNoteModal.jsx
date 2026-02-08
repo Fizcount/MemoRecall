@@ -76,23 +76,80 @@ export default function AddNoteModal({ open, onClose, fetchNotes }) {
     try {
       setLoading(true);
       setError("");
+
       let finalTitle = "",
         finalCategory = "General",
         finalIcon = "📝";
 
       if (isAutoMode) {
-        const prompt = `Analisis teks catatan berikut. Berikan output JSON murni. Tentukan: 1. "title", 2. "category", 3. "icon". Teks: "${text.substring(0, 800)}..."`;
+        // ==============================
+        // PROMPT AI (IMPROVED + STRICT)
+        // ==============================
+        const prompt = `
+Kamu adalah AI classifier untuk aplikasi catatan.
+Tugasmu hanya menentukan 3 hal: title, category, icon.
+
+⚠️ OUTPUT HARUS 100% JSON VALID.
+⚠️ Jangan gunakan markdown.
+⚠️ Jangan gunakan \`\`\`.
+⚠️ Jangan menambahkan penjelasan apapun.
+
+Format output WAJIB persis seperti ini:
+{
+  "title": "....",
+  "category": "....",
+  "icon": "🙂"
+}
+
+Aturan ketat:
+1. "title" maksimal 6 kata, harus singkat dan jelas.
+2. "category" maksimal 2 kata (contoh: "Kuliah", "Coding", "Bisnis", "Pribadi", "Jurnal", "Tugas", "Ide", "Catatan").
+3. "icon" HARUS 1 emoji saja (bukan teks, bukan 2 kata, bukan simbol ASCII).
+4. Jika ragu memilih icon, gunakan default: "📝"
+5. Jika ragu memilih category, gunakan default: "General"
+6. Jangan pernah mengosongkan field.
+
+Teks catatan:
+${text.substring(0, 1500)}
+        `;
+
         const rawResponse = await aiQueue.enqueue(() =>
           generateAI({ type: "classify", prompt }),
         );
+
         try {
-          const cleanJson = rawResponse.replace(/```json|```/g, "").trim();
+          // ==============================
+          // CLEAN JSON RESPONSE (STRONGER)
+          // ==============================
+          const cleanJson = rawResponse
+            .replace(/```json/gi, "")
+            .replace(/```/g, "")
+            .trim();
+
           const parsed = JSON.parse(cleanJson);
-          finalTitle = parsed.title || "Catatan Baru";
-          finalCategory = parsed.category || "General";
-          finalIcon = parsed.icon || "📝";
+
+          finalTitle = parsed.title?.trim() || "Catatan Baru";
+          finalCategory = parsed.category?.trim() || "General";
+          finalIcon = parsed.icon?.trim() || "📝";
+
+          // ==============================
+          // VALIDASI ICON (HARUS EMOJI)
+          // ==============================
+          const emojiMatch = finalIcon.match(/\p{Extended_Pictographic}/u);
+          finalIcon = emojiMatch ? emojiMatch[0] : "📝";
+
+          // kalau icon kepanjangan (misal "📚 Buku")
+          if (finalIcon.length > 4) {
+            finalIcon = "📝";
+          }
+
+          // validasi tambahan: category/title jangan kosong
+          if (!finalTitle) finalTitle = "Catatan Baru";
+          if (!finalCategory) finalCategory = "General";
         } catch (e) {
           finalTitle = "Catatan Baru";
+          finalCategory = "General";
+          finalIcon = "📝";
         }
       } else {
         finalTitle = manualTitle.trim() || "Catatan Tanpa Judul";
@@ -201,10 +258,14 @@ export default function AddNoteModal({ open, onClose, fetchNotes }) {
                       <Switch
                         checked={isAutoMode}
                         onChange={setIsAutoMode}
-                        className={`${isAutoMode ? "bg-indigo-600" : "bg-gray-300"} relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none`}
+                        className={`${
+                          isAutoMode ? "bg-indigo-600" : "bg-gray-300"
+                        } relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none`}
                       >
                         <span
-                          className={`${isAutoMode ? "translate-x-5" : "translate-x-1"} inline-block h-3 w-3 transform rounded-full bg-white transition-transform`}
+                          className={`${
+                            isAutoMode ? "translate-x-5" : "translate-x-1"
+                          } inline-block h-3 w-3 transform rounded-full bg-white transition-transform`}
                         />
                       </Switch>
                       <span className="text-xs font-bold text-gray-700 whitespace-nowrap">
@@ -326,7 +387,11 @@ export default function AddNoteModal({ open, onClose, fetchNotes }) {
                     id="btn-save"
                     onClick={save}
                     disabled={loading || isExtracting}
-                    className={`flex items-center gap-2 px-6 py-2 rounded-xl text-sm font-bold text-white shadow-lg transition-all active:scale-95 ${loading || isExtracting ? "bg-indigo-400 cursor-not-allowed" : "bg-indigo-600 hover:bg-indigo-700"}`}
+                    className={`flex items-center gap-2 px-6 py-2 rounded-xl text-sm font-bold text-white shadow-lg transition-all active:scale-95 ${
+                      loading || isExtracting
+                        ? "bg-indigo-400 cursor-not-allowed"
+                        : "bg-indigo-600 hover:bg-indigo-700"
+                    }`}
                   >
                     {loading ? (
                       <SpinnerIcon className="text-white" />
@@ -360,6 +425,7 @@ const DocumentPlusIcon = () => (
     />
   </svg>
 );
+
 const CloudArrowUpIcon = ({ className }) => (
   <svg
     className={className}
@@ -375,6 +441,7 @@ const CloudArrowUpIcon = ({ className }) => (
     />
   </svg>
 );
+
 const XMarkIcon = () => (
   <svg
     className="w-5 h-5"
@@ -390,6 +457,7 @@ const XMarkIcon = () => (
     />
   </svg>
 );
+
 const ExclamationIcon = () => (
   <svg
     className="w-4 h-4"
@@ -405,6 +473,7 @@ const ExclamationIcon = () => (
     />
   </svg>
 );
+
 const ArrowRightIcon = () => (
   <svg
     className="w-4 h-4"
@@ -420,6 +489,7 @@ const ArrowRightIcon = () => (
     />
   </svg>
 );
+
 const SpinnerIcon = ({ className }) => (
   <svg
     className={`animate-spin h-4 w-4 ${className}`}
