@@ -127,7 +127,6 @@ ${text.substring(0, 1500)}
             .trim();
 
           const parsed = JSON.parse(cleanJson);
-<<<<<<< Updated upstream
 
           finalTitle = parsed.title?.trim() || "Catatan Baru";
           finalCategory = parsed.category?.trim() || "General";
@@ -147,13 +146,7 @@ ${text.substring(0, 1500)}
           // validasi tambahan: category/title jangan kosong
           if (!finalTitle) finalTitle = "Catatan Baru";
           if (!finalCategory) finalCategory = "General";
-        } catch (e) {
-=======
-          finalTitle = parsed.title || "Catatan Baru";
-          finalCategory = parsed.category || "General";
-          finalIcon = parsed.icon || "📝";
-        } catch {
->>>>>>> Stashed changes
+        } catch{
           finalTitle = "Catatan Baru";
           finalCategory = "General";
           finalIcon = "📝";
