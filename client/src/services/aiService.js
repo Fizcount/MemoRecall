@@ -2,17 +2,26 @@
 
 /* ================= CONFIG ================= */
 
+const priority1 = "nvidia/nemotron-3-nano-30b-a3b:free";
+const priority2 = "nvidia/nemotron-nano-9b-v2:free";
+const priority3 = "tngtech/deepseek-r1t2-chimera:free";
+
+// list fallback berlapis
+const MODEL_PRIORITY = [priority1, priority2, priority3];
+
 const MODELS = {
-  summary: "tngtech/deepseek-r1t2-chimera:free",
-  quiz: "tngtech/deepseek-r1t2-chimera:free",
-  classify: "tngtech/deepseek-r1t2-chimera:free",
-  test: "tngtech/deepseek-r1t2-chimera:free",
+  summary: priority1,
+  quiz: priority1,
+  classify: priority1,
+  test: priority1,
 };
 
-// Model cadangan jika utama error
-const FALLBACK_MODEL = "arcee-ai/trinity-large-preview:free";
-
 const PROVIDER = "openrouter";
+
+// delay helper
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 /* ================= CORE ================= */
 
@@ -22,23 +31,10 @@ export async function generateAI({ type, prompt }) {
 
   switch (PROVIDER) {
     case "openrouter":
-      try {
-        // Coba model utama (DeepSeek)
-        return await callOpenRouter({
-          model: MODELS[type],
-          prompt,
-        });
-      } catch (error) {
-        console.error(
-          `Utama (${MODELS[type]}) error, mencoba backup Trinity...`,
-          error,
-        );
-        // Jika gagal, otomatis pakai Trinity
-        return await callOpenRouter({
-          model: FALLBACK_MODEL,
-          prompt,
-        });
-      }
+      return await callOpenRouterWithFallback({
+        prompt,
+        startModel: MODELS[type],
+      });
 
     case "gemini":
       return callGemini({ prompt });
@@ -54,38 +50,76 @@ export async function generateRapidFireQuestions(noteContent) {
   const context = noteContent ? noteContent.slice(0, 3000) : "";
 
   const prompt = `
-    BERTINDAK SEBAGAI: Generator Soal Quiz Cepat (Speed Drill).
-    MATERI: "${context}"
-    
-    TUGAS: Buat 10-15 soal sangat singkat untuk durasi 30 detik.
-    
-    KRITERIA:
-    1. FORMAT: Campuran True/False (60%) dan Pilihan Ganda 3 Opsi (40%).
-    2. GAYA: To-the-point, maksimal 10-15 kata per soal. Jangan bertele-tele.
-    3. TOPIK: Fokus ke konsep kunci dan jebakan umum (common misconceptions).
-    
-    OUTPUT JSON MURNI (Array of Objects):
-    [
-      {
-        "id": 1,
-        "type": "tf", 
-        "q": "Pertanyaan True/False disini...",
-        "a": true 
-      },
-      {
-        "id": 2,
-        "type": "mc",
-        "q": "Pertanyaan Pilihan Ganda disini...",
-        "options": ["Opsi A", "Opsi B", "Opsi C"],
-        "correctOption": "Opsi A"
-      }
-    ]
+BERTINDAK SEBAGAI: Generator Soal Quiz Cepat (Speed Drill).
+MATERI: "${context}"
+
+TUGAS: Buat 10-15 soal sangat singkat untuk durasi 30 detik.
+
+KRITERIA:
+1. FORMAT: Campuran True/False (60%) dan Pilihan Ganda 3 Opsi (40%).
+2. GAYA: To-the-point, maksimal 10-15 kata per soal. Jangan bertele-tele.
+3. TOPIK: Fokus ke konsep kunci dan jebakan umum (common misconceptions).
+
+OUTPUT JSON MURNI (Array of Objects):
+[
+  {
+    "id": 1,
+    "type": "tf",
+    "q": "Pertanyaan True/False disini...",
+    "a": true
+  },
+  {
+    "id": 2,
+    "type": "mc",
+    "q": "Pertanyaan Pilihan Ganda disini...",
+    "options": ["Opsi A", "Opsi B", "Opsi C"],
+    "correctOption": "Opsi A"
+  }
+]
   `;
 
   const response = await generateAI({ type: "quiz", prompt });
-
-  // Menggunakan helper yang sudah diperbaiki untuk DeepSeek/Trinity
   return parseAIJson(response);
+}
+
+/* ================= FALLBACK SYSTEM ================= */
+
+async function callOpenRouterWithFallback({ prompt, startModel }) {
+  // urutan model: startModel dulu, lalu sisanya dari MODEL_PRIORITY
+  const modelsToTry = [
+    startModel,
+    ...MODEL_PRIORITY.filter((m) => m !== startModel),
+  ];
+
+  let lastError = null;
+
+  for (let i = 0; i < modelsToTry.length; i++) {
+    const model = modelsToTry[i];
+
+    try {
+      console.log(`Mencoba model: ${model}`);
+      return await callOpenRouter({ model, prompt });
+    } catch (err) {
+      lastError = err;
+      console.error(`Model gagal (${model}):`, err.message);
+
+      // kalau rate limit, tunggu sebentar sebelum lanjut model lain
+      if (
+        err.message.includes("429") ||
+        err.message.includes("RATE_LIMIT_429")
+      ) {
+        await sleep(2500);
+      }
+
+      // lanjut ke model berikutnya
+      continue;
+    }
+  }
+
+  // kalau semua gagal, jangan crash parah
+  console.error("Semua model fallback gagal:", lastError);
+
+  return `{"error":"Semua model AI sedang error / limit. Coba lagi nanti."}`;
 }
 
 /* ================= PROVIDERS ================= */
@@ -108,7 +142,14 @@ async function callOpenRouter({ model, prompt }) {
     }),
   });
 
-  if (!resp.ok) throw new Error(`OpenRouter Error: ${resp.status}`);
+  if (resp.status === 429) {
+    throw new Error("RATE_LIMIT_429");
+  }
+
+  if (!resp.ok) {
+    const errText = await resp.text();
+    throw new Error(`OpenRouter Error: ${resp.status} | ${errText}`);
+  }
 
   const data = await resp.json();
   return data?.choices?.[0]?.message?.content ?? "";
@@ -134,25 +175,18 @@ async function callGemini({ prompt }) {
 
 /* ================= HELPERS ================= */
 
-/**
- * Membersihkan output dari DeepSeek (<think>) maupun Trinity
- */
 function parseAIJson(rawText) {
   try {
-    // 1. Hapus tag <think>...</think> (DeepSeek)
     let cleanText = rawText.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
 
-    // 2. Ambil hanya bagian di dalam [ ] atau { }
-    // Perbaikan ESLint: \{ diganti menjadi {
-    const jsonMatch = cleanText.match(/[{[]([\s\S]*)[\]}]/);
+    const jsonMatch = cleanText.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
     cleanText = jsonMatch ? jsonMatch[0] : cleanText;
 
-    // 3. Hapus markdown code blocks jika masih ada
     cleanText = cleanText.replace(/```json|```/gi, "").trim();
 
     return JSON.parse(cleanText);
   } catch (error) {
     console.error("Gagal parse JSON AI:", error);
-    return []; 
+    return [];
   }
 }

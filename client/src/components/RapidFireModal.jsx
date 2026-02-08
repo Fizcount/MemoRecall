@@ -4,6 +4,76 @@ import { createPortal } from "react-dom";
 import { generateAI } from "../services/aiService";
 import { aiQueue } from "../utils/aiQueue";
 
+/* ================= HELPERS ================= */
+
+function cleanJsonText(raw) {
+  if (!raw) return "";
+
+  // hapus <think> deepseek
+  let text = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+
+  // hapus markdown block
+  text = text.replace(/```json|```/gi, "").trim();
+
+  return text;
+}
+
+function normalizeQuestions(rawQuestions) {
+  if (!Array.isArray(rawQuestions)) return [];
+
+  return rawQuestions
+    .map((q) => {
+      if (!q) return null;
+
+      const type = String(q.type || "")
+        .toLowerCase()
+        .trim();
+
+      const questionText = String(q.q || "").trim();
+
+      // ===== TF =====
+      let a = q.a;
+      if (type === "tf") {
+        if (typeof a === "string") {
+          a = a.toLowerCase().trim() === "true";
+        } else {
+          a = Boolean(a);
+        }
+      }
+
+      // ===== MC =====
+      let options = Array.isArray(q.options) ? q.options : [];
+      options = options.map((opt) => String(opt).trim());
+
+      let correctOption = q.correctOption;
+      if (type === "mc") {
+        correctOption = String(correctOption || "").trim();
+
+        // normalize case
+        correctOption = correctOption.toLowerCase();
+
+        // normalize options case
+        options = options.map((opt) => opt.toLowerCase());
+
+        // jika correctOption tidak ada di options, fallback ke option pertama
+        if (!options.includes(correctOption) && options.length > 0) {
+          correctOption = options[0];
+        }
+      }
+
+      return {
+        type,
+        q: questionText,
+        a,
+        options,
+        correctOption,
+      };
+    })
+    .filter((q) => q && q.type && q.q);
+}
+
+/* ================= COMPONENT ================= */
+
 export default function RapidFireModal({ open, onClose, noteText, onFinish }) {
   const [gameState, setGameState] = useState("intro");
   const [questions, setQuestions] = useState([]);
@@ -22,11 +92,13 @@ export default function RapidFireModal({ open, onClose, noteText, onFinish }) {
       setTimeLeft(TOTAL_TIME);
       setCurrentIndex(0);
       setShowReview(false);
+      setQuestions([]);
       document.body.style.overflow = "hidden";
     } else {
       stopTimer();
       document.body.style.overflow = "auto";
     }
+
     return () => {
       document.body.style.overflow = "auto";
     };
@@ -34,32 +106,73 @@ export default function RapidFireModal({ open, onClose, noteText, onFinish }) {
 
   if (!open) return null;
 
-  // --- LOGIC GAME ---
+  /* ================= GAME LOGIC ================= */
+
   const startGame = async () => {
     setGameState("loading");
+
     try {
       const prompt = `
-        BERTINDAK SEBAGAI: Generator Soal Cepat.
-        MATERI: "${noteText.slice(0, 3000)}"
-        TUGAS: Buat 12 soal singkat (True/False & Pilihan Ganda).
-        OUTPUT JSON ARRAY MURNI:
-        [{"type": "tf", "q": "Pertanyaan...", "a": true}, {"type": "mc", "q": "Pertanyaan...", "options": ["A","B","C"], "correctOption": "A"}]
-      `;
+KAMU ADALAH: Generator Soal Rapid Fire (Speed Drill).
+
+BAHASA DISESUIKAN DENGAN BAHASA MATERINYA
+
+MATERI REFERENSI:
+"""
+${noteText.slice(0, 3500)}
+"""
+
+TUGAS:
+Buat tepat 12 soal singkat berdasarkan materi di atas.
+
+ATURAN:
+1. Campuran: 7 soal True/False + 5 soal Pilihan Ganda.
+2. Semua soal harus berdasarkan materi, jangan mengarang di luar konteks.
+3. Pertanyaan maksimal 15 kata.
+4. Pilihan ganda harus punya tepat 3 opsi.
+5. Jawaban tidak boleh ambigu.
+6. Jangan ulang pertanyaan yang mirip.
+7. Minimal 3 soal berupa jebakan miskonsepsi umum.
+
+FORMAT OUTPUT (WAJIB):
+- Output harus JSON ARRAY murni
+- Tidak boleh ada teks tambahan
+- Tidak boleh ada markdown (tanpa \`\`\`)
+- True/False harus boolean true/false, bukan string
+
+OUTPUT JSON:
+[
+  { "type": "tf", "q": "....", "a": true },
+  { "type": "mc", "q": "....", "options": ["A", "B", "C"], "correctOption": "A" }
+]
+`;
+
       const raw = await aiQueue.enqueue(() =>
-        generateAI({ type: "test", prompt })
+        generateAI({ type: "test", prompt }),
       );
-      const parsed = JSON.parse(raw.replace(/```json|```/g, "").trim());
-      setQuestions(parsed);
-      setGameState("playing");
-      startTimer();
+
+      const cleaned = cleanJsonText(raw);
+
+      const parsed = JSON.parse(cleaned);
+      const normalized = normalizeQuestions(parsed);
+
+      if (normalized.length === 0) {
+        console.error("Soal kosong / gagal normalize");
+        setGameState("intro");
+        return;
+      }
+
+      setQuestions(normalized);
+      setGameState("ready");
     } catch (e) {
-      console.error(e);
+      console.error("Gagal generate Rapid Fire:", e);
       setGameState("intro");
     }
   };
 
   const startTimer = () => {
     setTimeLeft(TOTAL_TIME);
+
     timerRef.current = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
@@ -73,21 +186,36 @@ export default function RapidFireModal({ open, onClose, noteText, onFinish }) {
 
   const stopTimer = () => {
     if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = null;
   };
 
   const handleAnswer = (userAnswer) => {
     const currentQ = questions[currentIndex];
-    let isCorrect =
-      currentQ.type === "tf"
-        ? userAnswer === currentQ.a
-        : userAnswer === currentQ.correctOption;
+    if (!currentQ) return;
+
+    let isCorrect = false;
+
+    if (currentQ.type === "tf") {
+      isCorrect = Boolean(userAnswer) === Boolean(currentQ.a);
+    } else {
+      const user = String(userAnswer).trim().toLowerCase();
+      const correct = String(currentQ.correctOption).trim().toLowerCase();
+      isCorrect = user === correct;
+    }
 
     setStats((prev) => ({
       correct: prev.correct + (isCorrect ? 1 : 0),
       wrong: prev.wrong + (isCorrect ? 0 : 1),
       answers: [
         ...prev.answers,
-        { q: currentQ.q, user: userAnswer, correct: isCorrect },
+        {
+          q: currentQ.q,
+          type: currentQ.type,
+          user: userAnswer,
+          correctAnswer:
+            currentQ.type === "tf" ? currentQ.a : currentQ.correctOption,
+          correct: isCorrect,
+        },
       ],
     }));
 
@@ -102,9 +230,9 @@ export default function RapidFireModal({ open, onClose, noteText, onFinish }) {
 
   const handleFinishButton = () => {
     const finalScore = Math.round(
-      (stats.correct / (questions.length || 1)) * 100
+      (stats.correct / (questions.length || 1)) * 100,
     );
-    // Kirim data ke Parent untuk diteruskan ke Reflection Modal
+
     const resultData = {
       type: "Rapid Fire Drill",
       score: finalScore,
@@ -112,9 +240,17 @@ export default function RapidFireModal({ open, onClose, noteText, onFinish }) {
       mistakes: stats.answers.filter((a) => !a.correct),
       history: stats.answers,
     };
+
     if (onFinish) onFinish(resultData);
     else onClose();
   };
+
+  const handleReady = () => {
+    setGameState("playing");
+    startTimer();
+  };
+
+  /* ================= UI ================= */
 
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm animate-fadeIn">
@@ -139,12 +275,13 @@ export default function RapidFireModal({ open, onClose, noteText, onFinish }) {
         )}
 
         <div className="flex-1 p-6 flex flex-col items-center overflow-y-auto custom-scrollbar">
-          {/* STATE: INTRO */}
+          {/* INTRO */}
           {gameState === "intro" && (
             <div className="text-center space-y-5 my-auto w-full">
               <div className="w-20 h-20 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto shadow-sm">
                 <LightningIcon className="w-10 h-10" />
               </div>
+
               <div>
                 <h2 className="text-2xl font-bold text-gray-800">
                   Rapid Fire Drill
@@ -154,12 +291,14 @@ export default function RapidFireModal({ open, onClose, noteText, onFinish }) {
                   Fokus & Refleks!
                 </p>
               </div>
+
               <button
                 onClick={startGame}
                 className="w-full py-4 bg-gradient-to-r from-red-600 to-orange-600 text-white font-bold rounded-xl shadow-lg transform active:scale-95 transition flex items-center justify-center gap-2"
               >
                 MULAI SEKARANG <ArrowRightIcon className="w-5 h-5" />
               </button>
+
               <button
                 onClick={onClose}
                 className="text-gray-400 text-sm hover:text-gray-600 transition"
@@ -169,7 +308,7 @@ export default function RapidFireModal({ open, onClose, noteText, onFinish }) {
             </div>
           )}
 
-          {/* STATE: LOADING */}
+          {/* LOADING */}
           {gameState === "loading" && (
             <div className="text-center space-y-4 my-auto">
               <div className="w-12 h-12 border-4 border-red-200 border-t-red-600 rounded-full animate-spin mx-auto"></div>
@@ -179,12 +318,47 @@ export default function RapidFireModal({ open, onClose, noteText, onFinish }) {
             </div>
           )}
 
-          {/* STATE: PLAYING */}
+          {/* READY */}
+          {gameState === "ready" && (
+            <div className="text-center space-y-5 my-auto w-full animate-fadeIn">
+              <div className="w-20 h-20 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-sm">
+                <CheckCircleIcon className="w-12 h-12" />
+              </div>
+
+              <div>
+                <h2 className="text-2xl font-black text-gray-900">
+                  Soal Siap!
+                </h2>
+                <p className="text-gray-500 text-sm mt-2 leading-relaxed">
+                  Total <strong>{questions.length}</strong> soal sudah dibuat.
+                  <br />
+                  Klik tombol di bawah untuk mulai timer.
+                </p>
+              </div>
+
+              <button
+                onClick={handleReady}
+                className="w-full py-4 bg-gray-900 text-white font-black rounded-xl shadow-lg transform active:scale-95 transition flex items-center justify-center gap-2 text-lg"
+              >
+                READY? <LightningIcon className="w-6 h-6" />
+              </button>
+
+              <button
+                onClick={onClose}
+                className="text-gray-400 text-sm hover:text-gray-600 transition"
+              >
+                Batal
+              </button>
+            </div>
+          )}
+
+          {/* PLAYING */}
           {gameState === "playing" && questions[currentIndex] && (
             <div className="w-full space-y-6 my-auto animate-scaleIn">
               <h3 className="text-xl font-bold text-gray-800 text-center leading-snug">
                 {questions[currentIndex].q}
               </h3>
+
               <div className="w-full">
                 {questions[currentIndex].type === "tf" ? (
                   <div className="grid grid-cols-2 gap-4 h-32">
@@ -194,6 +368,7 @@ export default function RapidFireModal({ open, onClose, noteText, onFinish }) {
                     >
                       BENAR
                     </button>
+
                     <button
                       onClick={() => handleAnswer(false)}
                       className="bg-rose-50 text-rose-700 border-2 border-rose-200 rounded-2xl font-black text-xl hover:bg-rose-500 hover:text-white hover:border-rose-500 transition active:scale-95"
@@ -218,25 +393,25 @@ export default function RapidFireModal({ open, onClose, noteText, onFinish }) {
             </div>
           )}
 
-          {/* STATE: SUMMARY */}
+          {/* SUMMARY */}
           {gameState === "summary" && (
             <div className="w-full space-y-6 text-center animate-fadeIn">
               <div className="space-y-1">
                 <h3 className="text-xl font-bold text-gray-800">
                   Sesi Selesai!
                 </h3>
+
                 <p className="text-sm text-gray-500">
                   Akurasi:{" "}
                   <span className="font-bold text-gray-800">
                     {Math.round(
-                      (stats.correct / (questions.length || 1)) * 100
+                      (stats.correct / (questions.length || 1)) * 100,
                     )}
                     %
                   </span>
                 </p>
               </div>
 
-              {/* Stats Grid */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-3 bg-emerald-50 rounded-xl text-emerald-700 border border-emerald-100">
                   <div className="text-3xl font-bold">{stats.correct}</div>
@@ -244,6 +419,7 @@ export default function RapidFireModal({ open, onClose, noteText, onFinish }) {
                     Benar
                   </div>
                 </div>
+
                 <div className="p-3 bg-rose-50 rounded-xl text-rose-700 border border-rose-100">
                   <div className="text-3xl font-bold">{stats.wrong}</div>
                   <div className="text-xs uppercase font-bold opacity-70">
@@ -252,7 +428,6 @@ export default function RapidFireModal({ open, onClose, noteText, onFinish }) {
                 </div>
               </div>
 
-              {/* BUTTON TOGGLE REVIEW */}
               <button
                 onClick={() => setShowReview(!showReview)}
                 className="w-full py-2 flex items-center justify-center gap-2 text-sm font-bold text-gray-600 hover:bg-gray-100 rounded-lg transition"
@@ -265,7 +440,6 @@ export default function RapidFireModal({ open, onClose, noteText, onFinish }) {
                 />
               </button>
 
-              {/* REVIEW LIST (MUNCUL DI SINI) */}
               {showReview && (
                 <div className="bg-gray-50 rounded-xl p-3 text-left space-y-2 max-h-48 overflow-y-auto custom-scrollbar border border-gray-200">
                   {stats.answers.map((item, idx) => (
@@ -284,13 +458,22 @@ export default function RapidFireModal({ open, onClose, noteText, onFinish }) {
                           <XCircleIcon className="w-5 h-5 text-rose-500" />
                         )}
                       </div>
+
                       <div className="flex-1">
                         <p className="font-medium text-gray-800 leading-snug">
                           {item.q}
                         </p>
+
+                        <p className="text-gray-500 mt-1">
+                          Jawaban benar:{" "}
+                          <strong>
+                            {String(item.correctAnswer).toString()}
+                          </strong>
+                        </p>
+
                         {!item.correct && (
                           <p className="text-red-600 mt-1">
-                            Jawab: <strong>{item.user.toString()}</strong>
+                            Jawab kamu: <strong>{String(item.user)}</strong>
                           </p>
                         )}
                       </div>
@@ -299,7 +482,6 @@ export default function RapidFireModal({ open, onClose, noteText, onFinish }) {
                 </div>
               )}
 
-              {/* TOMBOL LANJUT KE REFLEKSI */}
               <button
                 onClick={handleFinishButton}
                 className="w-full py-3 bg-gray-900 text-white font-bold rounded-xl hover:bg-black transition shadow-lg flex items-center justify-center gap-2"
@@ -311,11 +493,12 @@ export default function RapidFireModal({ open, onClose, noteText, onFinish }) {
         </div>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }
 
 /* ================= ICONS (SVG) ================= */
+
 const LightningIcon = ({ className = "w-5 h-5" }) => (
   <svg
     className={className}
@@ -331,6 +514,7 @@ const LightningIcon = ({ className = "w-5 h-5" }) => (
     />
   </svg>
 );
+
 const ClockIcon = ({ className = "w-5 h-5" }) => (
   <svg
     className={className}
@@ -346,6 +530,7 @@ const ClockIcon = ({ className = "w-5 h-5" }) => (
     />
   </svg>
 );
+
 const ChevronDownIcon = ({ className = "w-5 h-5" }) => (
   <svg
     className={className}
@@ -357,6 +542,7 @@ const ChevronDownIcon = ({ className = "w-5 h-5" }) => (
     <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
   </svg>
 );
+
 const ArrowRightIcon = ({ className = "w-5 h-5" }) => (
   <svg
     className={className}
@@ -372,6 +558,7 @@ const ArrowRightIcon = ({ className = "w-5 h-5" }) => (
     />
   </svg>
 );
+
 const CheckCircleIcon = ({ className = "w-5 h-5" }) => (
   <svg
     className={className}
@@ -387,6 +574,7 @@ const CheckCircleIcon = ({ className = "w-5 h-5" }) => (
     />
   </svg>
 );
+
 const XCircleIcon = ({ className = "w-5 h-5" }) => (
   <svg
     className={className}

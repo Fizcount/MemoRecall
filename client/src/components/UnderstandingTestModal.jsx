@@ -62,29 +62,47 @@ export default function UnderstandingTestModal({
     setLoading(true);
     try {
       const prompt = `
-        BERTINDAK SEBAGAI: Mentor Ahli & Evaluator Objektif.
-        TUGAS: Analisis seberapa baik pemahaman pengguna terhadap materi yang diberikan.
+BERTINDAK SEBAGAI: Dosen Penguji yang Objektif namun Realistis.
 
-        MATERI ASLI (Sumber Referensi): 
-        "${noteText.slice(0, 5000)}"
+TUJUAN:
+Nilai pemahaman pengguna berdasarkan materi referensi dan penjelasan ulang pengguna.
 
-        PENJELASAN ULANG OLEH PENGGUNA: 
-        "${answer}"
+MATERI REFERENSI:
+"""
+${noteText.slice(0, 12000)}
+"""
 
-        INSTRUKSI PENILAIAN:
-        1. Bandingkan penjelasan pengguna dengan materi asli secara objektif.
-        2. Apakah esensi utama dan poin kunci sudah tercakup?
-        3. Apakah ada kesalahan konsep atau pemahaman yang keliru?
-        4. Berikan skor penilaian berdasarkan akurasi substansi (bukan gaya bahasa).
+JAWABAN PENGGUNA:
+"""
+${answer}
+"""
 
-        OUTPUT JSON MURNI:
-        {
-          "score": number (0-100),
-          "strengths": "Poin-poin materi yang berhasil dipahami dan dijelaskan dengan baik",
-          "weaknesses": "Bagian yang terlewat, kurang tepat, atau salah dipahami",
-          "advice": "Saran konstruktif untuk meningkatkan pemahaman pada topik ini"
-        }
-      `;
+ATURAN PENILAIAN (WAJIB IKUTI):
+1. Tentukan dulu 5-10 poin inti terpenting dari materi referensi.
+2. Cocokkan jawaban pengguna dengan poin inti tersebut.
+3. Jangan menghukum pengguna jika tidak menyebut detail kecil.
+4. Fokus pada pemahaman konsep, bukan hafalan kalimat.
+5. Jika jawaban pengguna benar tetapi lebih sederhana, tetap beri skor tinggi.
+6. Jika ada miskonsepsi besar, turunkan skor signifikan.
+
+RUBRIK SKOR:
+- 90-100: Hampir semua poin inti benar dan jelas
+- 70-89: Mayoritas poin inti benar, ada yang kurang detail
+- 50-69: Beberapa poin benar, tapi masih banyak kekurangan/bolong
+- 30-49: Sedikit poin benar, banyak salah/kurang
+- 0-29: Hampir tidak nyambung atau dominan salah
+
+OUTPUT HARUS JSON MURNI TANPA TEKS TAMBAHAN:
+{
+  "score": 0-100,
+  "keyPoints": ["poin inti 1", "poin inti 2", "..."],
+  "strengths": "jelaskan bagian yang sudah benar",
+  "weaknesses": "jelaskan bagian yang kurang/salah",
+  "advice": "saran belajar spesifik",
+  "misconceptions": ["jika ada miskonsepsi tulis di sini, jika tidak kosongkan []"]
+}
+`;
+
 
       const raw = await aiQueue.enqueue(() =>
         generateAI({ type: "test", prompt })
