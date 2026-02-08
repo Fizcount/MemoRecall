@@ -43,10 +43,12 @@ export default function ProgressChart({ tests = [], note }) {
   // 2. RATA-RATA SKOR
   const avgScore = useMemo(() => {
     if (!performanceData.length) return 0;
+
     const total = performanceData.reduce(
       (sum, item) => sum + (Number(item.score) || 0),
       0,
     );
+
     return Math.round(total / performanceData.length);
   }, [performanceData]);
 
@@ -69,13 +71,15 @@ export default function ProgressChart({ tests = [], note }) {
     }
 
     return points;
-  }, [note]);
+  }, [note?.intervalDays]);
 
-  // 4. REVIEW STATUS
-  const nextReviewDate = note?.nextReviewAt
-    ? new Date(note.nextReviewAt)
-    : null;
+  // 4. NEXT REVIEW DATE (FIX ESLINT: WRAP INTO useMemo)
+  const nextReviewDate = useMemo(() => {
+    if (!note?.nextReviewAt) return null;
+    return new Date(note.nextReviewAt);
+  }, [note?.nextReviewAt]);
 
+  // 5. REVIEW STATUS
   const reviewStatus = useMemo(() => {
     if (!nextReviewDate) return null;
 
@@ -328,16 +332,21 @@ function CustomTooltip({ active, payload, label, score }) {
     return (
       <div className="bg-white/90 backdrop-blur-sm p-3 border border-gray-100 rounded-xl shadow-lg text-sm">
         <p className="font-bold text-gray-800 mb-1">{label}</p>
+
         <p
-          className={`${score ? "text-emerald-600" : "text-indigo-600"} font-semibold`}
+          className={`${
+            score ? "text-emerald-600" : "text-indigo-600"
+          } font-semibold`}
         >
           {score ? `Skor: ${val}%` : `Retensi: ${val}%`}
         </p>
+
         {score && fullDate && (
           <p className="text-[10px] text-gray-400 mt-1">{fullDate}</p>
         )}
       </div>
     );
   }
+
   return null;
 }

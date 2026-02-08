@@ -1,5 +1,5 @@
 // src/components/TeachAIModal.jsx
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
 import ReactMarkdown from "react-markdown";
 
@@ -25,7 +25,52 @@ export default function TeachAIModal({ open, onClose, noteText, onFinish }) {
   const chatRef = useRef(null);
   const inputRef = useRef(null);
 
-  // 1. LOAD VOICES
+  /* ================= VOICE LOGIC ================= */
+
+  const speak = useCallback(
+    (text) => {
+      if (!window.speechSynthesis) return;
+      window.speechSynthesis.cancel();
+
+      const cleanText = text.replace(/[#*`_]/g, "");
+      const utterance = new SpeechSynthesisUtterance(cleanText);
+
+      const indoVoice =
+        availableVoices.find(
+          (v) => v.lang === "id-ID" && v.name.includes("Google")
+        ) ||
+        availableVoices.find(
+          (v) => v.lang === "id-ID" && v.name.includes("Microsoft")
+        ) ||
+        availableVoices.find((v) => v.lang === "id-ID");
+
+      if (indoVoice) {
+        utterance.voice = indoVoice;
+        utterance.lang = "id-ID";
+      } else {
+        utterance.lang = "id-ID";
+      }
+
+      utterance.rate = 1.0;
+      utterance.pitch = 1.0;
+      utterance.onstart = () => setIsSpeaking(true);
+      utterance.onend = () => setIsSpeaking(false);
+      utterance.onerror = () => setIsSpeaking(false);
+
+      window.speechSynthesis.speak(utterance);
+    },
+    [availableVoices]
+  );
+
+  const cancelSpeech = useCallback(() => {
+    if (window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+    }
+  }, []);
+
+  /* ================= LOAD VOICES ================= */
+
   useEffect(() => {
     const loadVoices = () => {
       const voices = window.speechSynthesis.getVoices();
@@ -38,26 +83,39 @@ export default function TeachAIModal({ open, onClose, noteText, onFinish }) {
     window.speechSynthesis.onvoiceschanged = loadVoices;
   }, []);
 
-  // Auto-scroll
+  /* ================= AUTO SCROLL ================= */
+
   useEffect(() => {
     if (chatRef.current)
       chatRef.current.scrollTop = chatRef.current.scrollHeight;
   }, [messages, aiTyping]);
 
-  // Auto-Focus
+  /* ================= AUTO FOCUS ================= */
+
   useEffect(() => {
     if (open && !aiTyping && !finished && inputRef.current) {
       setTimeout(() => inputRef.current.focus(), 100);
     }
   }, [open, aiTyping, finished]);
 
-  // Intro
+  /* ================= INTRO + RESET ================= */
+
   useEffect(() => {
     if (open) {
       playSound("modal-open");
-      if (messages.length === 0) {
-        const introText =
-          "Halo! Saya siap belajar. Coba jelaskan topik ini kepada saya?";
+
+      // Reset state biar selalu fresh tiap buka
+      setMessages([]);
+      setInput("");
+      setStep(1);
+      setFinished(false);
+      setAiTyping(false);
+      setFinalResult(null);
+
+      const introText =
+        "Halo! Saya siap belajar. Coba jelaskan topik ini kepada saya?";
+
+      setTimeout(() => {
         setMessages([
           {
             role: "assistant",
@@ -65,69 +123,34 @@ export default function TeachAIModal({ open, onClose, noteText, onFinish }) {
             text: introText,
           },
         ]);
-        setTimeout(() => speak(introText), 500);
-        document.body.style.overflow = "hidden";
-      }
+        speak(introText);
+      }, 150);
+
+      document.body.style.overflow = "hidden";
     } else {
       playSound("modal-close");
       cancelSpeech();
       document.body.style.overflow = "auto";
     }
+
     return () => {
       document.body.style.overflow = "auto";
     };
-  }, [open]);
+  }, [open, speak, cancelSpeech]);
 
   if (!open) return null;
 
-  /* ================= VOICE LOGIC ================= */
-
-  const speak = (text) => {
-    if (!window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-
-    const cleanText = text.replace(/[#*`_]/g, "");
-    const utterance = new SpeechSynthesisUtterance(cleanText);
-
-    const indoVoice =
-      availableVoices.find(
-        (v) => v.lang === "id-ID" && v.name.includes("Google")
-      ) ||
-      availableVoices.find(
-        (v) => v.lang === "id-ID" && v.name.includes("Microsoft")
-      ) ||
-      availableVoices.find((v) => v.lang === "id-ID");
-
-    if (indoVoice) {
-      utterance.voice = indoVoice;
-      utterance.lang = "id-ID";
-    } else {
-      utterance.lang = "id-ID";
-    }
-
-    utterance.rate = 1.0;
-    utterance.pitch = 1.0;
-    utterance.onstart = () => setIsSpeaking(true);
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
-
-    window.speechSynthesis.speak(utterance);
-  };
-
-  const cancelSpeech = () => {
-    if (window.speechSynthesis) {
-      window.speechSynthesis.cancel();
-      setIsSpeaking(false);
-    }
-  };
+  /* ================= LISTENING ================= */
 
   const toggleListening = () => {
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
+
     if (!SpeechRecognition) {
       alert("Browser ini tidak mendukung fitur suara. Gunakan Chrome/Edge.");
       return;
     }
+
     if (isListening) {
       setIsListening(false);
       return;
@@ -142,28 +165,34 @@ export default function TeachAIModal({ open, onClose, noteText, onFinish }) {
       setIsListening(true);
       playSound("click");
     };
+
     recognition.onresult = (event) => {
       const transcript = event.results[0][0].transcript;
       setInput((prev) => (prev ? prev + " " + transcript : transcript));
     };
+
     recognition.onerror = (event) => {
       console.error("Speech Error:", event.error);
       setIsListening(false);
     };
+
     recognition.onend = () => {
       setIsListening(false);
     };
+
     recognition.start();
   };
 
   /* ================= SEND MESSAGE ================= */
+
   const sendMessage = async () => {
     if (!input.trim() || aiTyping) return;
 
     cancelSpeech();
 
     const userContent = input;
-    const userMsg = { role: "user", text: input, id: Date.now() };
+    const userMsg = { role: "user", text: userContent, id: Date.now() };
+
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
     setAiTyping(true);
@@ -171,57 +200,69 @@ export default function TeachAIModal({ open, onClose, noteText, onFinish }) {
 
     let prompt = "";
 
-    // 🔥 PERBAIKAN LOGIC: Ganti 5 menjadi 6
-    // Step 1-5: Generate Pertanyaan
-    // Step 6: Evaluasi Akhir
+    // Step 1-5: Pertanyaan
+    // Step 6: Evaluasi akhir
     if (step === 6) {
       prompt = `
-        BERTINDAK SEBAGAI: Evaluator Pendidikan.
-        TUGAS: Evaluasi sesi "Ajari AI" ini. User telah mencoba menjelaskan materi kepadamu.
-        
-        Isi Catatan Asli: "${noteText ? noteText.slice(0, 5000) : ""}"
-        Jawaban Terakhir User: "${userContent}"
+BERTINDAK SEBAGAI: Evaluator Pendidikan yang tegas dan objektif.
+TUGAS: Nilai kualitas penjelasan user berdasarkan catatan asli.
 
-        OUTPUT JSON MURNI (Wajib JSON valid, tanpa markdown tambahan):
-        {
-          "score": number (0-100),
-          "feedback": "Ringkasan penilaian kinerja user dalam mengajar (max 2 kalimat)",
-          "advice": "Satu saran konkrit untuk user"
-        }
+CATATAN ASLI:
+"${noteText ? noteText.slice(0, 5000) : ""}"
+
+PENJELASAN TERAKHIR USER:
+"${userContent}"
+
+KRITERIA PENILAIAN:
+- Akurasi konsep utama
+- Kelengkapan poin penting
+- Tidak ada miskonsepsi besar
+- Penjelasan mudah dipahami
+
+OUTPUT JSON MURNI (HARUS JSON VALID, TANPA MARKDOWN):
+{
+  "score": number (0-100),
+  "feedback": "Ringkasan evaluasi singkat max 2 kalimat",
+  "advice": "Satu saran konkrit yang bisa dilakukan user"
+}
       `;
     } else {
       prompt = `
-        Kamu adalah seseorang dewasa yang benar-benar belum memahami topik ini.
-        Tugasmu adalah bertanya untuk menguji pemahaman pengguna.
+Kamu adalah orang dewasa yang belum paham topik ini sama sekali.
+Tugasmu adalah menguji pemahaman user lewat pertanyaan singkat.
 
-        Buat pertanyaan ke-${step} dari total 5.
-        Urutan tingkat:
-        1. dasar
-        2. definisi ulang
-        3. hubungan konsep
-        4. contoh konkret
-        5. pertanyaan kritis
+BUAT PERTANYAAN KE-${step} DARI 5.
+TINGKAT KESULITAN:
+1. definisi dasar
+2. penjelasan ulang dengan kata sendiri
+3. hubungan konsep / sebab-akibat
+4. contoh nyata di kehidupan
+5. pertanyaan kritis / jebakan miskonsepsi
 
-        HANYA bertanya. Jangan menjelaskan panjang lebar.
+ATURAN OUTPUT:
+- HANYA 1 pertanyaan.
+- Jangan menjelaskan jawabannya.
+- Jangan beri bullet list panjang.
 
-        Isi catatan:
-        ${noteText ? noteText.slice(0, 10000) : ""}
+CATATAN:
+${noteText ? noteText.slice(0, 8000) : ""}
 
-        Penjelasan pengguna:
-        ${userContent}
+JAWABAN USER:
+${userContent}
       `;
     }
 
     try {
       playSound("typing");
+
       const replyRaw = await aiQueue.enqueue(() =>
         generateAI({ type: "test", prompt })
       );
+
       stopTypingSound();
 
       let replyText = replyRaw;
 
-      // 🔥 PERBAIKAN LOGIC: Cek step 6 untuk finish
       if (step === 6) {
         let resultData = {
           score: 75,
@@ -232,7 +273,14 @@ export default function TeachAIModal({ open, onClose, noteText, onFinish }) {
         try {
           const cleanJson = replyRaw.replace(/```json|```/g, "").trim();
           resultData = JSON.parse(cleanJson);
-          replyText = `### 🎓 Evaluasi Sesi\n\n**Skor Pengajaran: ${resultData.score}/100**\n\n${resultData.feedback}\n\n💡 *Saran: ${resultData.advice}*`;
+
+          replyText = `### 🎓 Evaluasi Sesi
+
+**Skor Pengajaran: ${resultData.score}/100**
+
+${resultData.feedback}
+
+💡 *Saran: ${resultData.advice}*`;
         } catch (e) {
           console.warn("Gagal parse JSON hasil Teach AI", e);
           replyText = replyRaw;
@@ -251,7 +299,7 @@ export default function TeachAIModal({ open, onClose, noteText, onFinish }) {
         });
       } else {
         replyText = `**Pertanyaan ${step}/5:**\n\n${replyRaw}`;
-        setStep((prev) => prev + 1); // Increment: 1->2, 2->3 ... 5->6
+        setStep((prev) => prev + 1);
         playSound("click");
         speak(replyText);
       }
@@ -266,14 +314,16 @@ export default function TeachAIModal({ open, onClose, noteText, onFinish }) {
       ]);
     } catch (err) {
       console.error("AI Error:", err);
+
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
           id: Date.now() + 1,
-          text: "Maaf, koneksi terputus.",
+          text: "Maaf, koneksi AI sedang bermasalah. Coba lagi ya.",
         },
       ]);
+
       playSound("error");
     } finally {
       setAiTyping(false);
@@ -281,7 +331,8 @@ export default function TeachAIModal({ open, onClose, noteText, onFinish }) {
     }
   };
 
-  /* ================= HANDLE MANUAL FINISH ================= */
+  /* ================= FINISH ================= */
+
   const handleFinishClick = () => {
     if (onFinish && finalResult) {
       onFinish(finalResult);
@@ -291,6 +342,7 @@ export default function TeachAIModal({ open, onClose, noteText, onFinish }) {
   };
 
   /* ================= RENDER UI ================= */
+
   return createPortal(
     <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
       <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col h-[85vh] overflow-hidden border border-gray-200 relative z-10">
@@ -306,13 +358,14 @@ export default function TeachAIModal({ open, onClose, noteText, onFinish }) {
                 </span>
               )}
             </h2>
+
             <p className="text-xs text-gray-500 mt-0.5">
-              {/* Tampilkan indikator step yg rapi (max 5 biar gak aneh pas loading step 6) */}
               {finished
                 ? "Sesi Selesai"
                 : `Pertanyaan ${step > 5 ? 5 : step} dari 5`}
             </p>
           </div>
+
           <button
             onClick={() => {
               cancelSpeech();
@@ -349,7 +402,7 @@ export default function TeachAIModal({ open, onClose, noteText, onFinish }) {
               <div
                 className={`
                   max-w-[85%] px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-sm
-                  prose prose-sm max-w-none
+                  prose prose-sm
                   ${
                     m.role === "user"
                       ? "bg-indigo-600 text-white rounded-tr-none prose-invert"
@@ -446,6 +499,7 @@ export default function TeachAIModal({ open, onClose, noteText, onFinish }) {
 }
 
 /* ================= ICONS (SVG) ================= */
+
 const ChatIcon = () => (
   <svg
     className="w-5 h-5 text-indigo-600"
@@ -461,13 +515,9 @@ const ChatIcon = () => (
     />
   </svg>
 );
+
 const CloseIcon = () => (
-  <svg
-    className="w-5 h-5"
-    fill="none"
-    viewBox="0 0 24 24"
-    stroke="currentColor"
-  >
+  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
     <path
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -476,6 +526,7 @@ const CloseIcon = () => (
     />
   </svg>
 );
+
 const SendIcon = () => (
   <svg
     className="w-5 h-5 transform rotate-90"
@@ -491,13 +542,9 @@ const SendIcon = () => (
     />
   </svg>
 );
+
 const SpeakerIcon = () => (
-  <svg
-    className="w-4 h-4"
-    fill="none"
-    viewBox="0 0 24 24"
-    stroke="currentColor"
-  >
+  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
     <path
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -506,13 +553,9 @@ const SpeakerIcon = () => (
     />
   </svg>
 );
+
 const MicIcon = () => (
-  <svg
-    className="w-5 h-5"
-    fill="none"
-    viewBox="0 0 24 24"
-    stroke="currentColor"
-  >
+  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
     <path
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -521,24 +564,15 @@ const MicIcon = () => (
     />
   </svg>
 );
+
 const MicIconActive = () => (
-  <svg
-    className="w-5 h-5"
-    fill="none"
-    viewBox="0 0 24 24"
-    stroke="currentColor"
-  >
+  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
     <path
       strokeLinecap="round"
       strokeLinejoin="round"
       strokeWidth={2}
       d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"
     />
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth={2}
-      d="M12 18v3"
-    />
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18v3" />
   </svg>
 );
