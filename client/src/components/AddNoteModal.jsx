@@ -62,7 +62,7 @@ export default function AddNoteModal({ open, onClose, fetchNotes }) {
       const extractedText = await extractTextFromPDF(file);
       setText((prev) => (prev ? prev + "\n\n" + extractedText : extractedText));
       e.target.value = null;
-    } catch (err) {
+    } catch {
       setError("Gagal membaca PDF.");
     } finally {
       setIsExtracting(false);
@@ -127,6 +127,7 @@ ${text.substring(0, 1500)}
             .trim();
 
           const parsed = JSON.parse(cleanJson);
+<<<<<<< Updated upstream
 
           finalTitle = parsed.title?.trim() || "Catatan Baru";
           finalCategory = parsed.category?.trim() || "General";
@@ -147,6 +148,12 @@ ${text.substring(0, 1500)}
           if (!finalTitle) finalTitle = "Catatan Baru";
           if (!finalCategory) finalCategory = "General";
         } catch (e) {
+=======
+          finalTitle = parsed.title || "Catatan Baru";
+          finalCategory = parsed.category || "General";
+          finalIcon = parsed.icon || "📝";
+        } catch {
+>>>>>>> Stashed changes
           finalTitle = "Catatan Baru";
           finalCategory = "General";
           finalIcon = "📝";
