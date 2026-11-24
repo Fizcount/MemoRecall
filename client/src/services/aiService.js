@@ -2,11 +2,11 @@
 
 /* ================= CONFIG ================= */
 
-const priority1 = "nvidia/nemotron-3-nano-30b-a3b:free";
-const priority2 = "nvidia/nemotron-nano-9b-v2:free";
-const priority3 = "tngtech/deepseek-r1t2-chimera:free";
+const priority1 = "inclusionai/ling-3.2-flash:free";
+const priority2 = "google/gemma-4-26b-a4b-it:free";
+const priority3 = "openrouter/free";
 
-// list fallback berlapis
+// List fallback berlapis
 const MODEL_PRIORITY = [priority1, priority2, priority3];
 
 const MODELS = {
@@ -18,7 +18,7 @@ const MODELS = {
 
 const PROVIDER = "openrouter";
 
-// delay helper
+// Delay helper
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -37,7 +37,7 @@ export async function generateAI({ type, prompt }) {
       });
 
     case "gemini":
-      return callGemini({ prompt });
+      return await callGemini({ prompt });
 
     default:
       throw new Error("AI provider tidak dikenal");
@@ -85,7 +85,6 @@ OUTPUT JSON MURNI (Array of Objects):
 /* ================= FALLBACK SYSTEM ================= */
 
 async function callOpenRouterWithFallback({ prompt, startModel }) {
-  // urutan model: startModel dulu, lalu sisanya dari MODEL_PRIORITY
   const modelsToTry = [
     startModel,
     ...MODEL_PRIORITY.filter((m) => m !== startModel),
@@ -98,12 +97,17 @@ async function callOpenRouterWithFallback({ prompt, startModel }) {
 
     try {
       console.log(`Mencoba model: ${model}`);
-      return await callOpenRouter({ model, prompt });
+      const result = await callOpenRouter({ model, prompt });
+
+      if (result && result.trim().length > 0) {
+        return result;
+      }
+      throw new Error("Respons AI kosong");
     } catch (err) {
       lastError = err;
       console.error(`Model gagal (${model}):`, err.message);
 
-      // kalau rate limit, tunggu sebentar sebelum lanjut model lain
+      // Jika kena rate limit, beri jeda singkat sebelum pindah ke model berikutnya
       if (
         err.message.includes("429") ||
         err.message.includes("RATE_LIMIT_429")
@@ -111,35 +115,53 @@ async function callOpenRouterWithFallback({ prompt, startModel }) {
         await sleep(2500);
       }
 
-      // lanjut ke model berikutnya
       continue;
     }
   }
 
-  // kalau semua gagal, jangan crash parah
-  console.error("Semua model fallback gagal:", lastError);
+  // Fallback terakhir ke Gemini jika semua model OpenRouter gagal dan API key tersedia
+  if (import.meta.env.VITE_GEMINI_KEY) {
+    try {
+      console.warn("Semua OpenRouter gagal, beralih ke fallback Gemini...");
+      return await callGemini({ prompt });
+    } catch (geminiErr) {
+      console.error("Fallback Gemini juga gagal:", geminiErr.message);
+    }
+  }
 
-  return `{"error":"Semua model AI sedang error / limit. Coba lagi nanti."}`;
+  console.error("Semua model fallback gagal:", lastError);
+  throw new Error("Semua model AI sedang error / limit. Coba lagi nanti.");
 }
 
 /* ================= PROVIDERS ================= */
 
 async function callOpenRouter({ model, prompt }) {
   const API_KEY = import.meta.env.VITE_OPENROUTER_KEY;
+  if (!API_KEY) throw new Error("VITE_OPENROUTER_KEY belum diatur");
+
+  const payload = {
+    model,
+    messages: [{ role: "user", content: prompt }],
+    temperature: 0.3,
+  };
+
+  // Matikan mode thinking pada Ling 3.2 Flash agar respons JSON cepat
+  if (model.includes("ling-3.2-flash")) {
+    payload.reasoning = { enabled: false };
+  }
 
   const resp = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${API_KEY}`,
       "Content-Type": "application/json",
-      "HTTP-Referer": "http://localhost:5173",
+      "HTTP-Referer":
+        typeof window !== "undefined"
+          ? window.location.origin
+          : "http://localhost:5173",
       "X-Title": "MemoRecall",
     },
-    body: JSON.stringify({
-      model,
-      messages: [{ role: "user", content: prompt }],
-      temperature: 0.3,
-    }),
+    body: JSON.stringify(payload),
   });
 
   if (resp.status === 429) {
@@ -157,9 +179,10 @@ async function callOpenRouter({ model, prompt }) {
 
 async function callGemini({ prompt }) {
   const API_KEY = import.meta.env.VITE_GEMINI_KEY;
+  if (!API_KEY) throw new Error("VITE_GEMINI_KEY belum diatur");
 
   const resp = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${API_KEY}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -168,6 +191,11 @@ async function callGemini({ prompt }) {
       }),
     },
   );
+
+  if (!resp.ok) {
+    const errText = await resp.text();
+    throw new Error(`Gemini Error: ${resp.status} | ${errText}`);
+  }
 
   const data = await resp.json();
   return data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
@@ -179,12 +207,13 @@ function parseAIJson(rawText) {
   try {
     let cleanText = rawText.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
 
-    const jsonMatch = cleanText.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
+    const jsonMatch = cleanText.match(/(\[[\s\S]*\]|\{[\s\S]*\})/);
     cleanText = jsonMatch ? jsonMatch[0] : cleanText;
 
     cleanText = cleanText.replace(/```json|```/gi, "").trim();
 
-    return JSON.parse(cleanText);
+    const parsed = JSON.parse(cleanText);
+    return Array.isArray(parsed) ? parsed : [];
   } catch (error) {
     console.error("Gagal parse JSON AI:", error);
     return [];
