@@ -2,12 +2,13 @@
 
 /* ================= CONFIG ================= */
 
-const priority1 = "inclusionai/ling-3.2-flash:free";
-const priority2 = "google/gemma-4-26b-a4b-it:free";
-const priority3 = "openrouter/free";
+const priority1 = "baidu/ernie-5.5-flash-preview:free";
+const priority2 = "inclusionai/ling-3.2-flash:free";
+const priority3 = "google/gemma-4-26b-a4b-it:free";
+const priority4 = "openrouter/free";
 
 // List fallback berlapis
-const MODEL_PRIORITY = [priority1, priority2, priority3];
+const MODEL_PRIORITY = [priority1, priority2, priority3, priority4];
 
 const MODELS = {
   summary: priority1,
@@ -107,7 +108,6 @@ async function callOpenRouterWithFallback({ prompt, startModel }) {
       lastError = err;
       console.error(`Model gagal (${model}):`, err.message);
 
-      // Jika kena rate limit, beri jeda singkat sebelum pindah ke model berikutnya
       if (
         err.message.includes("429") ||
         err.message.includes("RATE_LIMIT_429")
@@ -119,7 +119,7 @@ async function callOpenRouterWithFallback({ prompt, startModel }) {
     }
   }
 
-  // Fallback terakhir ke Gemini jika semua model OpenRouter gagal dan API key tersedia
+  // Fallback terakhir ke Gemini jika semua model OpenRouter gagal
   if (import.meta.env.VITE_GEMINI_KEY) {
     try {
       console.warn("Semua OpenRouter gagal, beralih ke fallback Gemini...");
@@ -145,8 +145,11 @@ async function callOpenRouter({ model, prompt }) {
     temperature: 0.3,
   };
 
-  // Matikan mode thinking pada Ling 3.2 Flash agar respons JSON cepat
-  if (model.includes("ling-3.2-flash")) {
+  // Matikan reasoning pada model hybrid thinking agar respons JSON lebih cepat
+  if (
+    model.includes("ernie-5.5") ||
+    model.includes("ling-3.2-flash")
+  ) {
     payload.reasoning = { enabled: false };
   }
 
