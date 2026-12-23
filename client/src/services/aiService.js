@@ -2,19 +2,21 @@
 
 /* ================= CONFIG ================= */
 
-const priority1 = "baidu/ernie-5.5-flash-preview:free";
-const priority2 = "inclusionai/ling-3.2-flash:free";
-const priority3 = "google/gemma-4-26b-a4b-it:free";
-const priority4 = "openrouter/free";
+// Urutan model utama hingga fallback terakhir.
+const MODEL_PRIORITY = [
+  "baidu/ernie-5.5-flash-preview:free",
+  "inclusionai/ling-3.2-flash:free",
+  "google/gemma-4-26b-a4b-it:free",
+  "openrouter/free",
+];
 
-// List fallback berlapis
-const MODEL_PRIORITY = [priority1, priority2, priority3, priority4];
+const PRIMARY_MODEL = MODEL_PRIORITY[0];
 
 const MODELS = {
-  summary: priority1,
-  quiz: priority1,
-  classify: priority1,
-  test: priority1,
+  summary: PRIMARY_MODEL,
+  quiz: PRIMARY_MODEL,
+  classify: PRIMARY_MODEL,
+  test: PRIMARY_MODEL,
 };
 
 const PROVIDER = "openrouter";
@@ -177,7 +179,10 @@ async function callOpenRouter({ model, prompt }) {
   }
 
   const data = await resp.json();
-  return data?.choices?.[0]?.message?.content ?? "";
+  const content = data?.choices?.[0]?.message?.content;
+
+  // Pastikan respons yang diterima berupa teks.
+  return typeof content === "string" ? content : "";
 }
 
 async function callGemini({ prompt }) {
