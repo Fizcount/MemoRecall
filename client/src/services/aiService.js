@@ -210,11 +210,11 @@ function parseAIJson(rawText) {
 
   try {
     let cleanText = rawText
-      .replace(/<think>[\\s\\S]*?<\\/think>/gi, "")
+      .replace(/<think>[\s\S]*?<\/think>/gi, "")
       .replace(/```json|\`\`\`/gi, "")
       .trim();
 
-    const jsonMatch = cleanText.match(/(\\[[\\s\\S]*\\]|\\{[\\s\\S]*\\})/);
+    const jsonMatch = cleanText.match(/(\[[\s\S]*\]|\{[\s\S]*\})/);
     if (!jsonMatch) {
       throw new Error("Struktur JSON tidak ditemukan dalam respons AI.");
     }
