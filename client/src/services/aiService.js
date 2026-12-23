@@ -179,7 +179,10 @@ async function callOpenRouter({ model, prompt }) {
   }
 
   const data = await resp.json();
-  return data?.choices?.[0]?.message?.content ?? "";
+  const content = data?.choices?.[0]?.message?.content;
+
+  // Pastikan respons yang diterima berupa teks.
+  return typeof content === "string" ? content : "";
 }
 
 async function callGemini({ prompt }) {
