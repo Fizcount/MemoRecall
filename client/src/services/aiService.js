@@ -1,51 +1,44 @@
 // src/services/aiService.js
 
-/* ================= CONFIG ================= */
+import { AI_PROVIDER, MODEL_PRIORITY, MODELS } from "./aiConfig";
 
-const priority1 = "baidu/ernie-5.5-flash-preview:free";
-const priority2 = "inclusionai/ling-3.2-flash:free";
-const priority3 = "google/gemma-4-26b-a4b-it:free";
-const priority4 = "openrouter/free";
+/* ================= HELPERS ================= */
 
-// List fallback berlapis
-const MODEL_PRIORITY = [priority1, priority2, priority3, priority4];
-
-const MODELS = {
-  summary: priority1,
-  quiz: priority1,
-  classify: priority1,
-  test: priority1,
-};
-
-const PROVIDER = "openrouter";
-
-// Delay helper
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function getErrorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
 }
 
 /* ================= CORE ================= */
 
 export async function generateAI({ type, prompt }) {
-  if (!prompt) throw new Error("Prompt kosong");
-  if (!MODELS[type]) throw new Error(`Model type "${type}" tidak terdaftar`);
+  if (typeof prompt !== "string" || !prompt.trim()) {
+    throw new Error("Prompt kosong");
+  }
 
-  switch (PROVIDER) {
+  if (!MODELS[type]) {
+    throw new Error(`Model type "${type}" tidak terdaftar`);
+  }
+
+  switch (AI_PROVIDER) {
     case "openrouter":
-      return await callOpenRouterWithFallback({
+      return callOpenRouterWithFallback({
         prompt,
         startModel: MODELS[type],
       });
 
     case "gemini":
-      return await callGemini({ prompt });
+      return callGemini({ prompt });
 
     default:
       throw new Error("AI provider tidak dikenal");
   }
 }
 
-/* ================= NEW FEATURE: RAPID FIRE ================= */
+/* ================= RAPID FIRE ================= */
 
 export async function generateRapidFireQuestions(noteContent) {
   const context = noteContent ? noteContent.slice(0, 3000) : "";
@@ -88,44 +81,48 @@ OUTPUT JSON MURNI (Array of Objects):
 async function callOpenRouterWithFallback({ prompt, startModel }) {
   const modelsToTry = [
     startModel,
-    ...MODEL_PRIORITY.filter((m) => m !== startModel),
+    ...MODEL_PRIORITY.filter((model) => model !== startModel),
   ];
 
   let lastError = null;
 
-  for (let i = 0; i < modelsToTry.length; i++) {
-    const model = modelsToTry[i];
-
+  for (const model of modelsToTry) {
     try {
       console.log(`Mencoba model: ${model}`);
       const result = await callOpenRouter({ model, prompt });
 
-      if (result && result.trim().length > 0) {
+      if (typeof result === "string" && result.trim()) {
         return result;
       }
-      throw new Error("Respons AI kosong");
-    } catch (err) {
-      lastError = err;
-      console.error(`Model gagal (${model}):`, err.message);
 
-      if (
-        err.message.includes("429") ||
-        err.message.includes("RATE_LIMIT_429")
-      ) {
+      throw new Error("Respons AI kosong");
+    } catch (error) {
+      lastError = error;
+      const message = getErrorMessage(error);
+
+      console.error(`Model gagal (${model}):`, message);
+
+      if (message.includes("429") || message.includes("RATE_LIMIT_429")) {
         await sleep(2500);
       }
-
-      continue;
     }
   }
 
-  // Fallback terakhir ke Gemini jika semua model OpenRouter gagal
   if (import.meta.env.VITE_GEMINI_KEY) {
     try {
       console.warn("Semua OpenRouter gagal, beralih ke fallback Gemini...");
-      return await callGemini({ prompt });
-    } catch (geminiErr) {
-      console.error("Fallback Gemini juga gagal:", geminiErr.message);
+      const geminiResult = await callGemini({ prompt });
+
+      if (typeof geminiResult === "string" && geminiResult.trim()) {
+        return geminiResult;
+      }
+
+      throw new Error("Respons Gemini kosong");
+    } catch (geminiError) {
+      console.error(
+        "Fallback Gemini juga gagal:",
+        getErrorMessage(geminiError),
+      );
     }
   }
 
@@ -136,8 +133,8 @@ async function callOpenRouterWithFallback({ prompt, startModel }) {
 /* ================= PROVIDERS ================= */
 
 async function callOpenRouter({ model, prompt }) {
-  const API_KEY = import.meta.env.VITE_OPENROUTER_KEY;
-  if (!API_KEY) throw new Error("VITE_OPENROUTER_KEY belum diatur");
+  const apiKey = import.meta.env.VITE_OPENROUTER_KEY;
+  if (!apiKey) throw new Error("VITE_OPENROUTER_KEY belum diatur");
 
   const payload = {
     model,
@@ -145,47 +142,46 @@ async function callOpenRouter({ model, prompt }) {
     temperature: 0.3,
   };
 
-  // Matikan reasoning pada model hybrid thinking agar respons JSON lebih cepat
-  if (
-    model.includes("ernie-5.5") ||
-    model.includes("ling-3.2-flash")
-  ) {
+  if (model.includes("ernie-5.5") || model.includes("ling-3.2-flash")) {
     payload.reasoning = { enabled: false };
   }
 
-  const resp = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${API_KEY}`,
-      "Content-Type": "application/json",
-      "HTTP-Referer":
-        typeof window !== "undefined"
-          ? window.location.origin
-          : "http://localhost:5173",
-      "X-Title": "MemoRecall",
+  const response = await fetch(
+    "https://openrouter.ai/api/v1/chat/completions",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer":
+          typeof window !== "undefined"
+            ? window.location.origin
+            : "http://localhost:5173",
+        "X-Title": "MemoRecall",
+      },
+      body: JSON.stringify(payload),
     },
-    body: JSON.stringify(payload),
-  });
+  );
 
-  if (resp.status === 429) {
+  if (response.status === 429) {
     throw new Error("RATE_LIMIT_429");
   }
 
-  if (!resp.ok) {
-    const errText = await resp.text();
-    throw new Error(`OpenRouter Error: ${resp.status} | ${errText}`);
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`OpenRouter Error: ${response.status} | ${errorText}`);
   }
 
-  const data = await resp.json();
+  const data = await response.json();
   return data?.choices?.[0]?.message?.content ?? "";
 }
 
 async function callGemini({ prompt }) {
-  const API_KEY = import.meta.env.VITE_GEMINI_KEY;
-  if (!API_KEY) throw new Error("VITE_GEMINI_KEY belum diatur");
+  const apiKey = import.meta.env.VITE_GEMINI_KEY;
+  if (!apiKey) throw new Error("VITE_GEMINI_KEY belum diatur");
 
-  const resp = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`,
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -195,30 +191,42 @@ async function callGemini({ prompt }) {
     },
   );
 
-  if (!resp.ok) {
-    const errText = await resp.text();
-    throw new Error(`Gemini Error: ${resp.status} | ${errText}`);
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Gemini Error: ${response.status} | ${errorText}`);
   }
 
-  const data = await resp.json();
+  const data = await response.json();
   return data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
 }
 
-/* ================= HELPERS ================= */
+/* ================= JSON PARSER ================= */
 
 function parseAIJson(rawText) {
+  if (typeof rawText !== "string" || !rawText.trim()) {
+    console.error("Respons AI kosong atau bukan teks.");
+    return [];
+  }
+
   try {
-    let cleanText = rawText.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+    let cleanText = rawText
+      .replace(/<think>[\\s\\S]*?<\\/think>/gi, "")
+      .replace(/```json|\`\`\`/gi, "")
+      .trim();
 
-    const jsonMatch = cleanText.match(/(\[[\s\S]*\]|\{[\s\S]*\})/);
-    cleanText = jsonMatch ? jsonMatch[0] : cleanText;
+    const jsonMatch = cleanText.match(/(\\[[\\s\\S]*\\]|\\{[\\s\\S]*\\})/);
+    if (!jsonMatch) {
+      throw new Error("Struktur JSON tidak ditemukan dalam respons AI.");
+    }
 
-    cleanText = cleanText.replace(/```json|```/gi, "").trim();
+    const parsed = JSON.parse(jsonMatch[0]);
+    if (!Array.isArray(parsed)) {
+      throw new Error("Format respons AI harus berupa array JSON.");
+    }
 
-    const parsed = JSON.parse(cleanText);
-    return Array.isArray(parsed) ? parsed : [];
+    return parsed;
   } catch (error) {
-    console.error("Gagal parse JSON AI:", error);
+    console.error("Gagal memproses JSON AI:", getErrorMessage(error));
     return [];
   }
 }
