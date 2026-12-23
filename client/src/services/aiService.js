@@ -211,7 +211,7 @@ function parseAIJson(rawText) {
   try {
     let cleanText = rawText
       .replace(/<think>[\s\S]*?<\/think>/gi, "")
-      .replace(/```json|\`\`\`/gi, "")
+      .replace(/```(?:json)?/gi, "")
       .trim();
 
     const jsonMatch = cleanText.match(/(\[[\s\S]*\]|\{[\s\S]*\})/);
