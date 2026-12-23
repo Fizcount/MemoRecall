@@ -80,6 +80,36 @@ Jangan commit kunci API atau file `.env` berisi kredensial. Variabel berawalan `
 4. Selesaikan latihan dan catat hasil review.
 5. Lakukan pengulangan sesuai jadwal yang dihitung aplikasi.
 
+## Arsitektur layanan AI
+
+Integrasi AI pada client dipisahkan menjadi dua bagian agar konfigurasi model tidak bercampur dengan alur pemanggilan API:
+
+- `client/src/services/aiConfig.js`: menyimpan provider aktif, urutan prioritas model OpenRouter, dan pemetaan tipe tugas ke model utama.
+- `client/src/services/aiService.js`: menyediakan fungsi `generateAI` dan `generateRapidFireQuestions`, menjalankan pemanggilan provider, fallback, serta pemrosesan respons.
+
+### Urutan provider dan fallback
+
+1. Permintaan AI menggunakan model utama yang ditentukan oleh `MODELS` di `aiConfig.js`.
+2. Jika model utama gagal atau mengembalikan respons kosong, layanan mencoba model lain sesuai urutan `MODEL_PRIORITY`.
+3. Jika seluruh model OpenRouter gagal dan `VITE_GEMINI_KEY` tersedia, layanan mencoba Gemini 2.5 Flash sebagai fallback terakhir.
+4. Jika semua jalur gagal, layanan mengembalikan error agar pemanggil dapat menangani kegagalan tersebut.
+
+Reasoning dinonaktifkan untuk model ERNIE 5.5 dan Ling 3.2 Flash melalui parameter request agar keluaran untuk kebutuhan terstruktur lebih ringkas.
+
+### Penanganan respons
+
+- Prompt kosong dan tipe tugas yang tidak terdaftar ditolak sebelum request dikirim.
+- Respons kosong dianggap sebagai kegagalan sehingga model fallback berikutnya dapat dicoba.
+- Error HTTP dan rate limit dicatat untuk membantu penelusuran masalah.
+- Parser Rapid Fire membersihkan blok `<think>` dan code fence, memeriksa JSON, serta hanya menerima hasil berbentuk array.
+
+### Konfigurasi environment
+
+- `VITE_OPENROUTER_KEY`: wajib untuk provider OpenRouter.
+- `VITE_GEMINI_KEY`: opsional, digunakan untuk fallback Gemini.
+
+Jangan menaruh nilai API key di source code atau commit file environment. Karena variabel `VITE_` dimasukkan ke bundle client, penggunaan untuk produksi sebaiknya dipindahkan ke backend agar kredensial tidak terekspos.
+
 ## Mekanisme review
 
 Layanan review menyimpan riwayat hasil latihan, skor, interval, repetitions, dan jadwal review berikutnya di Firestore. Perhitungan kurva lupa tersedia di `client/src/services/forgettingMath.js`.
